@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>三色堇工作室｜點名收帳系統 Demo</title>
+<style>
+  :root{
+    --main:#4f46e5; --main-dark:#3730a3; --main-soft:#eef2ff;
+    --ok:#059669; --ok-soft:#ecfdf5;
+    --warn:#d97706; --warn-soft:#fffbeb;
+    --bad:#dc2626; --bad-soft:#fef2f2;
+    --leave:#0284c7; --leave-soft:#f0f9ff;
+    --text:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f5f5f7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+  header{background:var(--main);color:#fff;padding:20px 16px 0}
+  .wrap{max-width:720px;margin:0 auto}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  h1{font-size:22px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .badge{font-size:12px;background:#fbbf24;color:#78350f;padding:2px 8px;border-radius:99px;font-weight:700}
+  .sub{font-size:13px;opacity:.85;margin-top:4px}
+  .reset{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .tabs{display:flex;gap:6px;margin-top:16px}
+  .tab{flex:1;padding:12px 2px;border:none;border-radius:10px 10px 0 0;background:var(--main-dark);color:rgba(255,255,255,.75);font-size:15px;font-weight:600;cursor:pointer}
+  .tab.active{background:var(--bg);color:var(--main)}
+  main{padding:16px}
+  .notice{background:var(--warn-soft);border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  select,input[type=number]{padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff}
+  #courseSel{width:100%;margin:10px 0}
+  .hint{font-size:12px;color:var(--muted)}
+  .pill{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600;white-space:nowrap}
+  .pill.paid{background:var(--ok-soft);color:var(--ok)}
+  .pill.unpaid{background:var(--bad-soft);color:var(--bad)}
+  .pill.gray{background:#f3f4f6;color:var(--muted)}
+  .name{font-weight:700;font-size:16px}
+  .meta{font-size:13px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .btn.primary{background:var(--ok);border-color:var(--ok);color:#fff}
+  .btn.dark{background:var(--text);border-color:var(--text);color:#fff}
+  .btn.copy{background:var(--warn-soft);border-color:#fcd34d;color:#92400e}
+  .btn.mark{color:var(--bad);border-color:#fca5a5}
+  .status{min-width:72px;text-align:center}
+  .s-none{background:#f3f4f6;color:var(--muted)}
+  .s-present{background:var(--ok-soft);color:var(--ok);border-color:#6ee7b7}
+  .s-late{background:var(--warn-soft);color:var(--warn);border-color:#fcd34d}
+  .s-leave{background:var(--leave-soft);color:var(--leave);border-color:#7dd3fc}
+  .filters{display:flex;gap:6px}
+  .filters .btn.on{background:var(--main);border-color:var(--main);color:#fff}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+  .kpi .label{font-size:13px;color:var(--muted)}
+  .kpi .num{font-size:24px;font-weight:800;margin-top:4px}
+  .green{color:var(--ok)} .red{color:var(--bad)} .blue{color:var(--main)} .orange{color:var(--warn)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .rule{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:10px;background:var(--main-soft);border-radius:8px;font-size:14px}
+  .rule input{width:90px}
+  .total{display:flex;justify-content:space-between;font-size:15px;padding-top:10px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  @media (max-width:480px){.grid{grid-template-columns:1fr}.tab{font-size:13px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>三色堇工作室 <span class="badge">Demo 展示版</span></h1>
+        <div class="sub">課程點名 × 學生收費 × 老師結算 × 月報表</div>
+      </div>
+      <button class="reset" id="resetBtn">重置範例</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="attend">今日點名</button>
+      <button class="tab" data-tab="pay">學生收費</button>
+      <button class="tab" data-tab="teacher">老師結算</button>
+      <button class="tab" data-tab="report">月報表</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="notice">⚠️ 以下課程、學員、老師、金額都是<b>範例假資料</b>，正式版會照工作室實際的課程、收費與老師拆帳方式調整。</div>
+  <section id="view"></section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 範例資料（全部為虛構） =====
+const SAMPLE = {
+  // mode: "pct" 照實收學費抽成給老師 / "hour" 按堂給固定鐘點費
+  teachers: [
+    { id: "t1", name: "王老師", mode: "pct",  value: 60,   settled: false },
+    { id: "t2", name: "李老師", mode: "hour", value: 1500, settled: false },
+    { id: "t3", name: "陳老師", mode: "pct",  value: 50,   settled: true  }
+  ],
+  courses: [
+    { id: "c1", name: "週六繪本手作課", time: "11/28 14:00", fee: 650, teacher: "t1", sessions: 1 },
+    { id: "c2", name: "週日水彩速寫班", time: "11/29 10:00", fee: 800, teacher: "t2", sessions: 1 },
+    { id: "c3", name: "大人繪本夜讀會", time: "12/04 19:30", fee: 350, teacher: "t3", sessions: 1 }
+  ],
+  // status: none 未點名 / present 出席 / late 遲到 / leave 請假
+  records: [
+    { id: "r1",  course: "c1", name: "林小晴", phone: "0900-000-001", paid: true,  method: "轉帳", note: "自備剪刀", status: "present" },
+    { id: "r2",  course: "c1", name: "陳宇軒", phone: "0900-000-002", paid: false, method: "現金", note: "現場收現金", status: "present" },
+    { id: "r3",  course: "c1", name: "張恩齊", phone: "0900-000-003", paid: true,  method: "轉帳", note: "改約下週補課", status: "leave" },
+    { id: "r4",  course: "c1", name: "黃品妍", phone: "0900-000-004", paid: false, method: "轉帳", note: "尚未回報帳號後五碼", status: "none" },
+    { id: "r5",  course: "c2", name: "吳承恩", phone: "0900-000-005", paid: true,  method: "轉帳", note: "", status: "present" },
+    { id: "r6",  course: "c2", name: "李沐晨", phone: "0900-000-006", paid: true,  method: "現金", note: "", status: "late" },
+    { id: "r7",  course: "c2", name: "王語彤", phone: "0900-000-007", paid: false, method: "轉帳", note: "說月底一起繳", status: "none" },
+    { id: "r8",  course: "c3", name: "許家豪", phone: "0900-000-008", paid: true,  method: "轉帳", note: "", status: "present" },
+    { id: "r9",  course: "c3", name: "鄭雅文", phone: "0900-000-009", paid: true,  method: "現金", note: "", status: "present" },
+    { id: "r10", course: "c3", name: "蔡佳穎", phone: "0900-000-010", paid: false, method: "轉帳", note: "", status: "none" }
+  ]
+};
+
+const STORE_KEY = "sansejin_demo_v2";
+const STATUS = {
+  none:    { text: "未點名", cls: "s-none" },
+  present: { text: "出席",   cls: "s-present" },
+  late:    { text: "遲到",   cls: "s-late" },
+  leave:   { text: "請假",   cls: "s-leave" }
+};
+const NEXT = { none: "present", present: "late", late: "leave", leave: "none" };
+
+let data = load();
+let tab = "attend";
+let courseId = data.courses[0].id;
+let payFilter = "all";
+
+// ===== 存取（瀏覽器暫存，只為了 Demo 重新整理後不消失） =====
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(SAMPLE));
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {}
+}
+
+// ===== 小工具 =====
+const $ = (id) => document.getElementById(id);
+const money = (n) => "NT$" + Math.round(n).toLocaleString("zh-TW");
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const courseOf = (id) => data.courses.find(c => c.id === id);
+const teacherOf = (id) => data.teachers.find(t => t.id === id);
+const recordsOf = (id) => data.records.filter(r => r.course === id);
+const collectedOf = (c) => recordsOf(c.id).filter(r => r.paid).length * c.fee;
+
+// 計算某堂課老師應得
+function teacherShare(c) {
+  const t = teacherOf(c.teacher);
+  if (t.mode === "pct") return Math.round(collectedOf(c) * t.value / 100);
+  return c.sessions * t.value;
+}
+function ruleText(t) {
+  return t.mode === "pct" ? `實收學費的 ${t.value}%` : `每堂 ${money(t.value)}`;
+}
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text);
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+  return Promise.resolve();
+}
+
+// ===== 畫面：今日點名 =====
+function renderAttend() {
+  const list = recordsOf(courseId);
+  const c = courseOf(courseId);
+  const arrived = list.filter(r => r.status === "present" || r.status === "late").length;
+  const options = data.courses.map(x =>
+    `<option value="${x.id}" ${x.id === courseId ? "selected" : ""}>${esc(x.name)}（${esc(x.time)}）</option>`
+  ).join("");
+
+  let html = `
+    <div class="card">
+      <div class="row"><b>選擇課程／活動</b><span class="pill gray">實到 ${arrived} / ${list.length} 人</span></div>
+      <select id="courseSel">${options}</select>
+      <div class="meta" style="margin-bottom:8px">授課老師：${esc(teacherOf(c.teacher).name)}</div>
+      <div class="row">
+        <span class="hint">點學員右邊的按鈕切換：未點名 → 出席 → 遲到 → 請假</span>
+        <button class="btn primary" id="allPresent">全部出席</button>
+      </div>
+    </div>`;
+
+  list.forEach(r => {
+    const s = STATUS[r.status];
+    html += `
+      <div class="card row">
+        <div>
+          <div class="name">${esc(r.name)}
+            <span class="pill ${r.paid ? "paid" : "unpaid"}">${r.paid ? "已繳" : "未繳"} ${money(c.fee)}</span>
+          </div>
+          <div class="meta">${esc(r.phone)}${r.note ? "・" + esc(r.note) : ""}</div>
+        </div>
+        <button class="btn status ${s.cls}" data-status="${r.id}">${s.text}</button>
+      </div>`;
+  });
+  $("view").innerHTML = html;
+
+  $("courseSel").onchange = (e) => { courseId = e.target.value; render(); };
+  $("allPresent").onclick = () => {
+    recordsOf(courseId).forEach(r => { if (r.status === "none") r.status = "present"; });
+    save(); render(); toast("未點名的人已全部設為出席");
+  };
+  document.querySelectorAll("[data-status]").forEach(b => {
+    b.onclick = () => {
+      const r = data.records.find(x => x.id === b.dataset.status);
+      r.status = NEXT[r.status];
+      save(); render();
+    };
+  });
+}
+
+// ===== 畫面：學生收費 =====
+function renderPay() {
+  const paidSum = data.records.filter(r => r.paid).reduce((s, r) => s + courseOf(r.course).fee, 0);
+  const unpaidSum = data.records.filter(r => !r.paid).reduce((s, r) => s + courseOf(r.course).fee, 0);
+  const list = data.records.filter(r =>
+    payFilter === "all" ? true : payFilter === "paid" ? r.paid : !r.paid
+  );
+
+  let html = `
+    <div class="card">
+      <div class="row">
+        <b>篩選繳費狀態</b>
+        <div class="filters">
+          <button class="btn ${payFilter === "all" ? "on" : ""}" data-filter="all">全部</button>
+          <button class="btn ${payFilter === "unpaid" ? "on" : ""}" data-filter="unpaid">未繳費</button>
+          <button class="btn ${payFilter === "paid" ? "on" : ""}" data-filter="paid">已繳費</button>
+        </div>
+      </div>
+      <div class="grid" style="margin:12px 0 0">
+        <div class="kpi"><div class="label">已收學費</div><div class="num green">${money(paidSum)}</div></div>
+        <div class="kpi"><div class="label">待收學費</div><div class="num red">${money(unpaidSum)}</div></div>
+      </div>
+    </div>`;
+
+  list.forEach(r => {
+    const c = courseOf(r.course);
+    const actions = r.paid
+      ? `<button class="btn primary" data-toggle="${r.id}">已繳費 ✓</button>`
+      : `<button class="btn copy" data-remind="${r.id}">複製催繳</button>
+         <button class="btn mark" data-toggle="${r.id}">標記已繳</button>`;
+    html += `
+      <div class="card row">
+        <div>
+          <div class="name">${esc(r.name)} <span class="meta">${money(c.fee)}</span> <span class="pill gray">${esc(r.method)}</span></div>
+          <div class="meta">${esc(c.name)}（${esc(c.time)}）</div>
+        </div>
+        <div class="actions">${actions}</div>
+      </div>`;
+  });
+  if (!list.length) html += `<div class="card hint">這個條件下沒有資料。</div>`;
+  $("view").innerHTML = html;
+
+  document.querySelectorAll("[data-filter]").forEach(b => {
+    b.onclick = () => { payFilter = b.dataset.filter; render(); };
+  });
+  document.querySelectorAll("[data-toggle]").forEach(b => {
+    b.onclick = () => {
+      const r = data.records.find(x => x.id === b.dataset.toggle);
+      if (r.paid && !confirm(`確定把 ${r.name} 改回「未繳費」嗎？`)) return;
+      r.paid = !r.paid;
+      save(); render();
+      toast(r.paid ? `${r.name} 已標記為已繳` : `${r.name} 已改回未繳`);
+    };
+  });
+  document.querySelectorAll("[data-remind]").forEach(b => {
+    b.onclick = () => {
+      const r = data.records.find(x => x.id === b.dataset.remind);
+      const c = courseOf(r.course);
+      const msg = `${r.name} 您好，提醒您「${c.name}」（${c.time}）的課程費用 ${money(c.fee)} 尚未收到。` +
+        (r.method === "轉帳" ? "轉帳後麻煩回傳帳號後五碼，謝謝！" : "上課當天現場繳交即可，謝謝！");
+      copyText(msg).then(() => toast("催繳訊息已複製，可直接貼到 LINE"));
+    };
+  });
+}
+
+// ===== 畫面：老師結算 =====
+function renderTeacher() {
+  let html = `
+    <div class="card hint">
+      每位老師可以設定不同的拆帳方式：<b>照實收學費抽成</b>，或<b>按堂給固定鐘點費</b>。改了設定，金額會馬上重算。
+    </div>`;
+
+  let totalOwed = 0, totalPaid = 0;
+
+  data.teachers.forEach(t => {
+    const courses = data.courses.filter(c => c.teacher === t.id);
+    const owed = courses.reduce((s, c) => s + teacherShare(c), 0);
+    totalOwed += owed;
+    if (t.settled) totalPaid += owed;
+
+    const rows = courses.map(c => {
+      const list = recordsOf(c.id);
+      const arr = list.filter(r => r.status === "present" || r.status === "late").length;
+      return `
+        <tr>
+          <td>${esc(c.name)}<div class="meta">${esc(c.time)}・${c.sessions} 堂</div></td>
+          <td>${arr}/${list.length}</td>
+          <td>${money(collectedOf(c))}</td>
+          <td class="orange">${money(teacherShare(c))}</td>
+        </tr>`;
+    }).join("");
+
+    html += `
+      <div class="card">
+        <div class="row">
+          <div class="name">${esc(t.name)}</div>
+          <span class="pill ${t.settled ? "paid" : "unpaid"}">${t.settled ? "本月已付" : "本月未付"}</span>
+        </div>
+        <div class="rule">
+          拆帳方式
+          <select data-mode="${t.id}">
+            <option value="pct" ${t.mode === "pct" ? "selected" : ""}>照實收學費抽成</option>
+            <option value="hour" ${t.mode === "hour" ? "selected" : ""}>按堂給鐘點費</option>
+          </select>
+          <input type="number" min="0" data-value="${t.id}" value="${t.value}">
+          <span>${t.mode === "pct" ? "%" : "元／堂"}</span>
+        </div>
+        <table>
+          <tr><th>課程</th><th>出席</th><th>實收學費</th><th>老師應得</th></tr>
+          ${rows}
+        </table>
+        <div class="total"><span>本月應付 ${esc(t.name)}</span><b class="orange">${money(owed)}</b></div>
+        <div class="actions" style="margin-top:10px">
+          <button class="btn copy" data-slip="${t.id}">複製結算單</button>
+          <button class="btn ${t.settled ? "primary" : "mark"}" data-settle="${t.id}">${t.settled ? "已付款 ✓" : "標記已付"}</button>
+        </div>
+      </div>`;
+  });
+
+  html = `
+    <div class="grid">
+      <div class="kpi"><div class="label">本月應付老師</div><div class="num orange">${money(totalOwed)}</div></div>
+      <div class="kpi"><div class="label">還沒付給老師</div><div class="num red">${money(totalOwed - totalPaid)}</div></div>
+    </div>` + html;
+
+  $("view").innerHTML = html;
+
+  document.querySelectorAll("[data-mode]").forEach(s => {
+    s.onchange = () => {
+      const t = teacherOf(s.dataset.mode);
+      t.mode = s.value;
+      t.value = t.mode === "pct" ? 60 : 1500;
+      save(); render();
+      toast(`${t.name} 改為「${ruleText(t)}」`);
+    };
+  });
+  document.querySelectorAll("[data-value]").forEach(inp => {
+    inp.onchange = () => {
+      const t = teacherOf(inp.dataset.value);
+      const v = Number(inp.value);
+      if (isNaN(v) || v < 0 || (t.mode === "pct" && v > 100)) {
+        toast(t.mode === "pct" ? "抽成請填 0～100" : "金額不能是負數");
+        render(); return;
+      }
+      t.value = v;
+      save(); render();
+    };
+  });
+  document.querySelectorAll("[data-settle]").forEach(b => {
+    b.onclick = () => {
+      const t = teacherOf(b.dataset.settle);
+      if (t.settled && !confirm(`確定把 ${t.name} 改回「未付款」嗎？`)) return;
+      t.settled = !t.settled;
+      save(); render();
+      toast(t.settled ? `${t.name} 已標記為已付款` : `${t.name} 已改回未付款`);
+    };
+  });
+  document.querySelectorAll("[data-slip]").forEach(b => {
+    b.onclick = () => {
+      const t = teacherOf(b.dataset.slip);
+      const courses = data.courses.filter(c => c.teacher === t.id);
+      const lines = courses.map(c => {
+        const list = recordsOf(c.id);
+        const arr = list.filter(r => r.status === "present" || r.status === "late").length;
+        return `・${c.name}（${c.time}）出席 ${arr}/${list.length}，實收 ${money(collectedOf(c))}，應得 ${money(teacherShare(c))}`;
+      });
+      const owed = courses.reduce((s, c) => s + teacherShare(c), 0);
+      const msg = `${t.name} 您好，這是本月的課程結算：\n${lines.join("\n")}\n計算方式：${ruleText(t)}\n本月合計：${money(owed)}\n有問題再跟我說，謝謝！`;
+      copyText(msg).then(() => toast("結算單已複製，可直接貼到 LINE"));
+    };
+  });
+}
+
+// ===== 畫面：月報表 =====
+function renderReport() {
+  let due = 0, got = 0, arrived = 0, owed = 0;
+  const rows = data.courses.map(c => {
+    const list = recordsOf(c.id);
+    const cGot = collectedOf(c);
+    const cDue = list.length * c.fee;
+    const cArr = list.filter(r => r.status === "present" || r.status === "late").length;
+    const cOwed = teacherShare(c);
+    due += cDue; got += cGot; arrived += cArr; owed += cOwed;
+    return { c, total: list.length, arr: cArr, got: cGot, owed: cOwed };
+  });
+  const rate = data.records.length ? Math.round(arrived / data.records.length * 100) : 0;
+  const net = got - owed;
+
+  let html = `
+    <div class="grid">
+      <div class="kpi"><div class="label">本月應收學費</div><div class="num">${money(due)}</div></div>
+      <div class="kpi"><div class="label">目前實收學費</div><div class="num green">${money(got)}</div></div>
+      <div class="kpi"><div class="label">尚未收到學費</div><div class="num red">${money(due - got)}</div></div>
+      <div class="kpi"><div class="label">應付老師</div><div class="num orange">${money(owed)}</div></div>
+      <div class="kpi"><div class="label">工作室實際留下</div><div class="num ${net >= 0 ? "blue" : "red"}">${money(net)}</div></div>
+      <div class="kpi"><div class="label">整體出席率（含遲到）</div><div class="num blue">${rate}%</div></div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <b>各課程收支總覽</b>
+        <button class="btn dark" id="csvBtn">匯出對帳 CSV</button>
+      </div>
+      <table>
+        <tr><th>課程</th><th>出席</th><th>實收</th><th>付老師</th><th>留下</th></tr>
+        ${rows.map(x => `
+          <tr>
+            <td>${esc(x.c.name)}<div class="meta">${esc(teacherOf(x.c.teacher).name)}</div></td>
+            <td>${x.arr}/${x.total}</td>
+            <td class="green">${money(x.got)}</td>
+            <td class="orange">${money(x.owed)}</td>
+            <td class="${x.got - x.owed >= 0 ? "blue" : "red"}">${money(x.got - x.owed)}</td>
+          </tr>`).join("")}
+      </table>
+    </div>
+    ${net < 0 ? `<div class="notice">⚠️ 目前應付老師的錢比實收學費還多，通常是有學費還沒收齊，或鐘點費設定偏高。</div>` : ""}
+    <div class="notice">💡 正式版的資料會存在工作室自己的 Google 試算表裡，不用付主機月費。萬一當天網路出問題，也可以直接打開試算表手動點名和對帳。</div>`;
+  $("view").innerHTML = html;
+
+  $("csvBtn").onclick = exportCSV;
+}
+
+function exportCSV() {
+  const head = ["課程", "時間", "老師", "學員", "電話", "費用", "繳費狀態", "付款方式", "出席狀態", "備註"];
+  const lines = data.records.map(r => {
+    const c = courseOf(r.course);
+    return [c.name, c.time, teacherOf(c.teacher).name, r.name, r.phone, c.fee, r.paid ? "已繳" : "未繳", r.method, STATUS[r.status].text, r.note]
+      .map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
+  });
+  const csv = "﻿" + [head.join(","), ...lines].join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "三色堇_對帳表_範例.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+  toast("CSV 已下載，可用 Excel 開啟");
+}
+
+// ===== 主控 =====
+function render() {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+  if (tab === "attend") renderAttend();
+  else if (tab === "pay") renderPay();
+  else if (tab === "teacher") renderTeacher();
+  else renderReport();
+}
+
+document.querySelectorAll(".tab").forEach(t => {
+  t.onclick = () => { tab = t.dataset.tab; render(); };
+});
+$("resetBtn").onclick = () => {
+  if (!confirm("要把所有資料恢復成範例嗎？")) return;
+  data = JSON.parse(JSON.stringify(SAMPLE));
+  courseId = data.courses[0].id;
+  save(); render(); toast("已恢復範例資料");
+};
+
+render();
+</script>
+</body>
+</html>
