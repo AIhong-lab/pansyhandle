@@ -89,7 +89,7 @@
 </header>
 
 <main class="wrap">
-  <div class="notice">⚠️ 以下課程、學員、老師、金額都是<b>範例假資料</b>，正式版會照工作室實際的課程、收費與老師拆帳方式調整。</div>
+  <div class="notice">⚠️ 以下課程、學員、老師、金額都是<b>範例假資料</b>，正式版會照教室實際的課程、收費與老師拆帳方式調整。</div>
   <section id="view"></section>
 </main>
 
@@ -433,7 +433,7 @@ function renderReport() {
       <div class="kpi"><div class="label">目前實收學費</div><div class="num green">${money(got)}</div></div>
       <div class="kpi"><div class="label">尚未收到學費</div><div class="num red">${money(due - got)}</div></div>
       <div class="kpi"><div class="label">應付老師</div><div class="num orange">${money(owed)}</div></div>
-      <div class="kpi"><div class="label">工作室實際留下</div><div class="num ${net >= 0 ? "blue" : "red"}">${money(net)}</div></div>
+      <div class="kpi"><div class="label">教室實際留下</div><div class="num ${net >= 0 ? "blue" : "red"}">${money(net)}</div></div>
       <div class="kpi"><div class="label">整體出席率（含遲到）</div><div class="num blue">${rate}%</div></div>
     </div>
     <div class="card">
@@ -454,7 +454,7 @@ function renderReport() {
       </table>
     </div>
     ${net < 0 ? `<div class="notice">⚠️ 目前應付老師的錢比實收學費還多，通常是有學費還沒收齊，或鐘點費設定偏高。</div>` : ""}
-    <div class="notice">💡 正式版的資料會存在工作室自己的 Google 試算表裡，不用付主機月費。萬一當天網路出問題，也可以直接打開試算表手動點名和對帳。</div>`;
+    <div class="notice">💡 正式版的資料會存在教室自己的 Google 試算表裡，不用付主機月費。萬一當天網路出問題，也可以直接打開試算表手動點名和對帳。</div>`;
   $("view").innerHTML = html;
 
   $("csvBtn").onclick = exportCSV;
