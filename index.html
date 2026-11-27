@@ -22,8 +22,9 @@
   .badge{font-size:12px;background:#fbbf24;color:#78350f;padding:2px 8px;border-radius:99px;font-weight:700}
   .sub{font-size:13px;opacity:.85;margin-top:4px}
   .reset{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
-  .tabs{display:flex;gap:6px;margin-top:16px}
-  .tab{flex:1;padding:12px 2px;border:none;border-radius:10px 10px 0 0;background:var(--main-dark);color:rgba(255,255,255,.75);font-size:15px;font-weight:600;cursor:pointer}
+  .tabs{display:flex;gap:6px;margin-top:16px;overflow-x:auto;scrollbar-width:none;position:relative}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:1 0 auto;padding:12px 10px;border:none;border-radius:10px 10px 0 0;background:var(--main-dark);color:rgba(255,255,255,.75);font-size:15px;font-weight:600;cursor:pointer}
   .tab.active{background:var(--bg);color:var(--main)}
   main{padding:16px}
   .notice{background:var(--warn-soft);border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
@@ -70,6 +71,26 @@
   .form input,.form select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff;color:var(--text)}
   .form .full{grid-column:1/-1}
   .btn.del{color:var(--bad);border-color:#fca5a5}
+  .hbtns{display:flex;flex-direction:column;gap:6px}
+  .pick{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer}
+  .pick.on{border-color:var(--main);background:var(--main-soft)}
+  .pick input{accent-color:var(--main);width:18px;height:18px}
+  .phone{max-width:360px;margin:0 auto;border:8px solid #1f2937;border-radius:28px;overflow:hidden;background:#8ea7c8}
+  .lhead{display:flex;align-items:center;gap:8px;background:#26324a;color:#fff;padding:12px 14px;font-size:15px}
+  .lhead .lsub{font-size:11px;opacity:.7;margin-left:auto}
+  .lbody{padding:14px 10px;min-height:300px;display:flex;flex-direction:column;gap:12px}
+  .lmsg{display:flex;gap:6px;align-items:flex-start}
+  .lmsg.me{justify-content:flex-end;align-items:flex-end}
+  .lav{width:34px;height:34px;border-radius:50%;background:var(--main);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+  .lbub{background:#fff;border-radius:16px;padding:9px 12px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-all;max-width:76%}
+  .lmsg.me .lbub{background:#8fe36f}
+  .ltime{font-size:10px;color:#eef2f7;align-self:flex-end;white-space:nowrap;text-align:right}
+  .llink{color:#2563eb;text-decoration:underline}
+  .linput{background:#fff;padding:10px 14px;color:#9ca3af;font-size:13px;border-top:1px solid #d1d5db}
+  #tourBlock{display:none;position:fixed;inset:0;z-index:90}
+  #tourHole{display:none;position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(17,24,39,.6);outline:3px solid #fbbf24;pointer-events:none;transition:all .25s}
+  #tourTip{display:none;position:fixed;z-index:92;left:12px;right:12px;max-width:440px;margin:0 auto;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+  .tour-step{font-size:12px;font-weight:700;color:var(--main);margin-bottom:2px}
   @media (max-width:480px){.grid{grid-template-columns:1fr}.tab{font-size:13px}.form{grid-template-columns:1fr}}
 </style>
 </head>
@@ -82,10 +103,15 @@
         <h1>範例教室 <span class="badge">Demo 展示版</span></h1>
         <div class="sub">課程點名 × 學生收費 × 老師結算 × 月報表</div>
       </div>
-      <button class="reset" id="resetBtn">重置範例</button>
+      <div class="hbtns">
+        <button class="reset" id="tourBtn">▶ 6 步導覽</button>
+        <button class="reset" id="resetBtn">重置範例</button>
+      </div>
     </div>
     <div class="tabs">
-      <button class="tab active" data-tab="attend">今日點名</button>
+      <button class="tab active" data-tab="signup">我要報名</button>
+      <button class="tab" data-tab="line">LINE 通知</button>
+      <button class="tab" data-tab="attend">今日點名</button>
       <button class="tab" data-tab="pay">學生收費</button>
       <button class="tab" data-tab="teacher">老師結算</button>
       <button class="tab" data-tab="report">月報表</button>
@@ -100,6 +126,9 @@
 </main>
 
 <div class="toast" id="toast"></div>
+<div id="tourBlock"></div>
+<div id="tourHole"></div>
+<div id="tourTip"></div>
 
 <script>
 // ===== 範例資料（全部為虛構） =====
@@ -140,7 +169,7 @@ const STATUS = {
 const NEXT = { none: "present", present: "late", late: "leave", leave: "none" };
 
 let data = load();
-let tab = "attend";
+let tab = "signup";
 let courseId = data.courses[0] ? data.courses[0].id : null;
 let payFilter = "all";
 let adminTab = "student";   // 後台：student 學員 / course 課程 / teacher 老師
@@ -198,6 +227,282 @@ function copyText(text) {
   ta.remove();
   return Promise.resolve();
 }
+
+// ===== LINE 訊息內容（點名、收費、結算、LINE 預覽共用） =====
+const SITE_URL = location.origin + location.pathname;
+const BANK = "範例銀行（000）帳號 0000-1234-5678（示範用）";
+function remindText(r) {
+  const c = courseOf(r.course);
+  return `${r.name} 您好，提醒您「${c.name}」（${c.time}）的課程費用 ${money(c.fee)} 尚未收到。` +
+    (r.method === "轉帳" ? "轉帳後麻煩回傳帳號後五碼，謝謝！" : "上課當天現場繳交即可，謝謝！");
+}
+function slipText(t) {
+  const courses = data.courses.filter(c => c.teacher === t.id);
+  const lines = courses.map(c => {
+    const list = recordsOf(c.id);
+    const arr = list.filter(r => r.status === "present" || r.status === "late").length;
+    return `・${c.name}（${c.time}）出席 ${arr}/${list.length}，實收 ${money(collectedOf(c))}，應得 ${money(teacherShare(c))}`;
+  });
+  const owed = courses.reduce((s, c) => s + teacherShare(c), 0);
+  return `${t.name} 您好，這是本月的課程結算：\n${lines.join("\n")}\n計算方式：${ruleText(t)}\n本月合計：${money(owed)}\n有問題再跟我說，謝謝！`;
+}
+function signupText(r) {
+  const c = courseOf(r.course);
+  const t = teacherOf(c.teacher);
+  return `【範例教室】${r.name} 報名成功 🎉\n課程：${c.name}\n時間：${c.time}\n老師：${t ? t.name : "待定"}\n費用：${money(c.fee)}\n` +
+    (r.paid ? "繳費：已收到，謝謝！" :
+      r.method === "轉帳" ? `繳費：請轉帳到 ${BANK}，完成後回傳帳號後五碼。` : "繳費：上課當天現場繳交即可。") +
+    `\n要請假直接在這裡回覆「請假」就好。`;
+}
+function beforeClassText(r) {
+  const c = courseOf(r.course);
+  const t = teacherOf(c.teacher);
+  return `【範例教室】${r.name} 您好，提醒您明天 ${c.time} 有「${c.name}」（${t ? t.name : "老師"}）。\n` +
+    (r.paid ? "" : `費用 ${money(c.fee)} 還沒收到，${r.method === "轉帳" ? "轉帳後回傳後五碼即可" : "當天現場繳交即可"}。\n`) +
+    `不能來的話回覆「請假」，系統會自動幫您登記。`;
+}
+function rollText() {
+  const c = courseOf(courseId) || data.courses[0];
+  if (!c) return "目前沒有課程，請先到後台新增。";
+  return `老師好！今天要點名的課程：\n${c.name}（${c.time}）共 ${recordsOf(c.id).length} 位學員\n👇 點這裡直接打開點名頁\n${SITE_URL}#attend`;
+}
+
+// ===== 畫面：我要報名（學員／家長端） =====
+let signupCourse = null;
+let signupDone = null;   // 剛報名成功的紀錄 id 陣列
+
+function renderSignup() {
+  if (!data.courses.length) {
+    $("view").innerHTML = `<div class="card hint">目前沒有開放報名的課程，請到「後台管理 → 課程」新增。</div>`;
+    return;
+  }
+  if (signupDone) {
+    const recs = signupDone.map(id => data.records.find(r => r.id === id)).filter(Boolean);
+    if (recs.length) {
+      const c = courseOf(recs[0].course);
+      $("view").innerHTML = `
+        <div class="card" style="text-align:center">
+          <div style="font-size:40px">✅</div>
+          <div class="name">報名成功！</div>
+          <div class="meta">${esc(c.name)}（${esc(c.time)}）・${recs.map(r => esc(r.name)).join("、")}</div>
+        </div>
+        <div class="hint" style="margin:0 2px 8px">送出的同時，報名人會在 LINE 收到這則通知：</div>
+        ${phoneHTML([{ who: "bot", text: signupText(recs[0]) }])}
+        <div class="actions" style="justify-content:center;margin-top:14px">
+          <button class="btn" id="suAgain">再報名一筆</button>
+          <button class="btn primary" id="suGoAttend">到「今日點名」看名單</button>
+        </div>`;
+      $("suAgain").onclick = () => { signupDone = null; render(); };
+      $("suGoAttend").onclick = () => { signupDone = null; courseId = c.id; tab = "attend"; render(); window.scrollTo(0, 0); };
+      return;
+    }
+    signupDone = null;
+  }
+  if (!courseOf(signupCourse)) signupCourse = data.courses[0].id;
+
+  $("view").innerHTML = `
+    <div class="card hint">📱 這是<b>學員／家長</b>看到的報名頁。點 LINE 選單或掃 QR Code 就能打開，不用再用 Google 表單。</div>
+    <div class="card" id="signupCourses">
+      <b>① 選擇課程</b>
+      ${data.courses.map(c => {
+        const t = teacherOf(c.teacher);
+        return `
+        <label class="pick ${c.id === signupCourse ? "on" : ""}">
+          <input type="radio" name="su_course" value="${esc(c.id)}" ${c.id === signupCourse ? "checked" : ""}>
+          <div style="flex:1">
+            <div class="name">${esc(c.name)}</div>
+            <div class="meta">${esc(c.time)}・${esc(t ? t.name : "老師待定")}・已報名 ${recordsOf(c.id).length} 人</div>
+          </div>
+          <b class="blue">${money(c.fee)}</b>
+        </label>`;
+      }).join("")}
+    </div>
+    <div class="card" id="signupForm">
+      <b>② 填寫資料</b>
+      <div class="hint">一次可以幫全家報名，每位各填一格。</div>
+      <div class="form">
+        <div class="full" id="su_names">
+          <label>學員姓名<input type="text" class="su_name" placeholder="例如：王小明"></label>
+        </div>
+        <div class="full"><button class="btn" id="su_more" type="button">＋ 再加一位</button></div>
+        <label>聯絡電話<input id="su_phone" type="tel" placeholder="0900-000-000"></label>
+        <label>付款方式<select id="su_method"><option value="轉帳">轉帳</option><option value="現金">現場付現金</option></select></label>
+        <label class="full">備註（選填）<input id="su_note" type="text" placeholder="例如：需要借用畫具"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn primary" id="su_submit">送出報名</button>
+      </div>
+    </div>`;
+
+  document.querySelectorAll("[name=su_course]").forEach(i => {
+    i.onchange = () => {
+      signupCourse = i.value;
+      document.querySelectorAll(".pick").forEach(p => p.classList.toggle("on", p.contains(i)));
+    };
+  });
+  $("su_more").onclick = () => {
+    const n = document.querySelectorAll(".su_name").length + 1;
+    const lab = document.createElement("label");
+    lab.style.marginTop = "8px";
+    lab.innerHTML = `第 ${n} 位學員姓名<input type="text" class="su_name" placeholder="姓名">`;
+    $("su_names").appendChild(lab);
+    lab.querySelector("input").focus();
+  };
+  $("su_submit").onclick = () => {
+    const names = [...document.querySelectorAll(".su_name")].map(i => i.value.trim()).filter(Boolean);
+    const phone = val("su_phone");
+    if (!names.length) { toast("請至少填一位學員姓名"); return; }
+    if (!phone) { toast("請填聯絡電話，才能用 LINE／電話通知您"); return; }
+    const method = val("su_method"), note = val("su_note");
+    signupDone = names.map(name => {
+      const id = uid("r");
+      data.records.push({ id, course: signupCourse, name, phone, paid: false, method, note, status: "none" });
+      return id;
+    });
+    lineRec = signupDone[0]; lineType = "signup";
+    save(); render(); window.scrollTo(0, 0);
+    toast(`已報名 ${names.length} 位`);
+  };
+}
+
+// ===== 畫面：LINE 通知預覽 =====
+let lineType = "signup";
+let lineRec = null;
+let lineTeacher = null;
+const LINE_TYPES = [
+  ["signup", "報名成功"],
+  ["before", "課前提醒"],
+  ["remind", "催繳提醒"],
+  ["roll", "老師傳「點名」"],
+  ["slip", "老師結算單"]
+];
+
+function phoneHTML(msgs) {
+  return `
+    <div class="phone">
+      <div class="lhead"><span>‹</span><b>範例教室</b><span class="lsub">官方帳號</span></div>
+      <div class="lbody">
+        ${msgs.map(m => m.who === "me"
+          ? `<div class="lmsg me"><span class="ltime">已讀<br>10:02</span><div class="lbub">${esc(m.text)}</div></div>`
+          : `<div class="lmsg"><div class="lav">範</div><div class="lbub">${esc(m.text).replace(/(https?:\/\/\S+)/g, '<span class="llink">$1</span>')}</div><span class="ltime">10:02</span></div>`
+        ).join("")}
+      </div>
+      <div class="linput">輸入訊息</div>
+    </div>`;
+}
+
+function renderLine() {
+  if (!data.records.find(r => r.id === lineRec)) lineRec = data.records[0] ? data.records[0].id : null;
+  if (!teacherOf(lineTeacher)) lineTeacher = data.teachers[0] ? data.teachers[0].id : null;
+  const r = data.records.find(x => x.id === lineRec);
+  const t = teacherOf(lineTeacher);
+  const needRec = ["signup", "before", "remind"].includes(lineType);
+
+  let msgs = [], picker = "";
+  if (needRec) {
+    if (!r) msgs = [{ who: "bot", text: "目前沒有學員資料，請先到「我要報名」或後台新增。" }];
+    else if (lineType === "signup") msgs = [{ who: "bot", text: signupText(r) }];
+    else if (lineType === "before") msgs = [{ who: "bot", text: beforeClassText(r) }, { who: "me", text: "請假" }, { who: "bot", text: `收到！已幫 ${r.name} 登記請假，老師點名時會看到 👍` }];
+    else msgs = r.paid ? [{ who: "bot", text: `${r.name} 已經繳費，不需要催繳 😊\n（換一位「未繳」的學員看看）` }] : [{ who: "bot", text: remindText(r) }];
+    picker = `<label>學員<select id="ln_rec">${data.records.map(x => opt(x.id, `${x.name}（${courseOf(x.course).name}・${x.paid ? "已繳" : "未繳"}）`, lineRec)).join("")}</select></label>`;
+  } else if (lineType === "roll") {
+    msgs = [{ who: "me", text: "點名" }, { who: "bot", text: rollText() }];
+  } else {
+    msgs = t ? [{ who: "bot", text: slipText(t) }] : [{ who: "bot", text: "目前沒有老師資料。" }];
+    picker = `<label>老師<select id="ln_teacher">${data.teachers.map(x => opt(x.id, x.name, lineTeacher)).join("")}</select></label>`;
+  }
+
+  const who = { signup: "學員／家長", before: "學員／家長", remind: "學員／家長", roll: "老師", slip: "老師" }[lineType];
+  $("view").innerHTML = `
+    <div class="card">
+      <div class="row"><b>LINE 自動通知預覽</b><span class="pill gray">收件人：${who}</span></div>
+      <div class="hint" style="margin-top:4px">正式版會用教室自己的 LINE 官方帳號自動發送，下面是對方手機上看到的樣子。</div>
+      <div class="filters" style="flex-wrap:wrap;margin-top:10px">
+        ${LINE_TYPES.map(([k, n]) => `<button class="btn ${lineType === k ? "on" : ""}" data-ltype="${k}">${n}</button>`).join("")}
+      </div>
+      ${picker ? `<div class="form" style="grid-template-columns:1fr">${picker}</div>` : ""}
+    </div>
+    ${phoneHTML(msgs)}
+    <div class="actions" style="justify-content:center;margin-top:12px">
+      <button class="btn copy" id="ln_copy">複製這則訊息</button>
+    </div>`;
+
+  document.querySelectorAll("[data-ltype]").forEach(b => { b.onclick = () => { lineType = b.dataset.ltype; render(); }; });
+  if ($("ln_rec")) $("ln_rec").onchange = (e) => { lineRec = e.target.value; render(); };
+  if ($("ln_teacher")) $("ln_teacher").onchange = (e) => { lineTeacher = e.target.value; render(); };
+  $("ln_copy").onclick = () => {
+    const text = msgs.filter(m => m.who === "bot").map(m => m.text).join("\n\n");
+    copyText(text).then(() => toast("已複製，可以貼到 LINE 了"));
+  };
+}
+
+// ===== 6 步導覽 =====
+const TOUR = [
+  { tab: "signup", get: () => $("signupCourses"), title: "學員線上報名",
+    text: "學員或家長用手機點開就能報名，一次可以幫全家報。資料直接進系統，不用再整理 Google 表單。" },
+  { tab: "line", get: () => document.querySelector(".phone"), title: "LINE 自動通知",
+    text: "報名成功、上課前一天、還沒繳費，系統自動用 LINE 通知；回覆「請假」也會自動登記。" },
+  { tab: "attend", get: () => { const b = document.querySelector("[data-status]"); return b ? b.closest(".card") : $("view"); }, title: "上課一鍵點名",
+    text: "上課時手機點一下就點名：出席 → 遲到 → 請假。按「全部出席」更快。" },
+  { tab: "pay", get: () => document.querySelector("#view .grid"), title: "誰繳了一目了然",
+    text: "已收、待收馬上算好。沒繳的人按「複製催繳」，訊息直接貼到 LINE。" },
+  { tab: "teacher", get: () => { const b = document.querySelector("[data-slip]"); return b ? b.closest(".card") : $("view"); }, title: "老師拆帳自動算",
+    text: "每位老師可以設定抽成或鐘點費，月底自動算好，結算單一鍵複製傳給老師。" },
+  { tab: "report", get: () => document.querySelector("#view .grid"), title: "月報表一頁看完",
+    text: "收多少、付老師多少、教室留下多少，一頁看完，還能匯出 CSV。想改課程或學員，到「後台管理」就能新增、修改、刪除。" }
+];
+const TOUR_KEY = "classroom_demo_tour_seen";
+let tourStep = -1;
+
+function startTour() {
+  tourStep = 0;
+  $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "block";
+  showTourStep();
+}
+function endTour() {
+  tourStep = -1;
+  $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "none";
+  try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {}
+  tab = "signup"; signupDone = null; render(); window.scrollTo(0, 0);
+  toast("導覽結束，開始自己試玩吧！");
+}
+function showTourStep() {
+  const s = TOUR[tourStep];
+  tab = s.tab; editing = null; signupDone = null; render();
+  const el = s.get() || $("view");
+  el.scrollIntoView({ block: "center" });
+  $("tourTip").innerHTML = `
+    <div class="tour-step">第 ${tourStep + 1} 步／共 ${TOUR.length} 步</div>
+    <div class="name">${s.title}</div>
+    <p style="margin:6px 0 12px;font-size:14px">${s.text}</p>
+    <div class="actions" style="justify-content:space-between">
+      <button class="btn" id="tourSkip">略過</button>
+      <span class="actions">
+        ${tourStep ? `<button class="btn" id="tourPrev">上一步</button>` : ""}
+        <button class="btn primary" id="tourNext">${tourStep === TOUR.length - 1 ? "開始試玩" : "下一步"}</button>
+      </span>
+    </div>`;
+  $("tourSkip").onclick = endTour;
+  if ($("tourPrev")) $("tourPrev").onclick = () => { tourStep--; showTourStep(); };
+  $("tourNext").onclick = () => { if (tourStep === TOUR.length - 1) endTour(); else { tourStep++; showTourStep(); } };
+  requestAnimationFrame(placeTour);
+}
+function placeTour() {
+  if (tourStep < 0) return;
+  const el = TOUR[tourStep].get() || $("view");
+  const r = el.getBoundingClientRect(), pad = 6;
+  const top = Math.max(r.top - pad, 4), bottom = Math.min(r.bottom + pad, innerHeight - 4);
+  Object.assign($("tourHole").style, {
+    top: top + "px", left: Math.max(r.left - pad, 4) + "px",
+    width: Math.min(r.width + pad * 2, innerWidth - 8) + "px", height: Math.max(bottom - top, 0) + "px"
+  });
+  const tip = $("tourTip");
+  const lower = (r.top + r.bottom) / 2 > innerHeight / 2;
+  tip.style.top = lower ? "12px" : "auto";
+  tip.style.bottom = lower ? "auto" : "12px";
+}
+window.addEventListener("resize", placeTour);
+window.addEventListener("scroll", placeTour, { passive: true });
 
 // ===== 畫面：今日點名 =====
 function renderAttend() {
@@ -318,10 +623,7 @@ function renderPay() {
   document.querySelectorAll("[data-remind]").forEach(b => {
     b.onclick = () => {
       const r = data.records.find(x => x.id === b.dataset.remind);
-      const c = courseOf(r.course);
-      const msg = `${r.name} 您好，提醒您「${c.name}」（${c.time}）的課程費用 ${money(c.fee)} 尚未收到。` +
-        (r.method === "轉帳" ? "轉帳後麻煩回傳帳號後五碼，謝謝！" : "上課當天現場繳交即可，謝謝！");
-      copyText(msg).then(() => toast("催繳訊息已複製，可直接貼到 LINE"));
+      copyText(remindText(r)).then(() => toast("催繳訊息已複製，可直接貼到 LINE"));
     };
   });
 }
@@ -421,15 +723,7 @@ function renderTeacher() {
   document.querySelectorAll("[data-slip]").forEach(b => {
     b.onclick = () => {
       const t = teacherOf(b.dataset.slip);
-      const courses = data.courses.filter(c => c.teacher === t.id);
-      const lines = courses.map(c => {
-        const list = recordsOf(c.id);
-        const arr = list.filter(r => r.status === "present" || r.status === "late").length;
-        return `・${c.name}（${c.time}）出席 ${arr}/${list.length}，實收 ${money(collectedOf(c))}，應得 ${money(teacherShare(c))}`;
-      });
-      const owed = courses.reduce((s, c) => s + teacherShare(c), 0);
-      const msg = `${t.name} 您好，這是本月的課程結算：\n${lines.join("\n")}\n計算方式：${ruleText(t)}\n本月合計：${money(owed)}\n有問題再跟我說，謝謝！`;
-      copyText(msg).then(() => toast("結算單已複製，可直接貼到 LINE"));
+      copyText(slipText(t)).then(() => toast("結算單已複製，可直接貼到 LINE"));
     };
   });
 }
@@ -703,7 +997,12 @@ function removeItem(id) {
 // ===== 主控 =====
 function render() {
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
-  if (tab === "attend") renderAttend();
+  const on = document.querySelector(".tab.active"), bar = document.querySelector(".tabs");
+  if (on && (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth))
+    bar.scrollLeft = on.offsetLeft - 16;
+  if (tab === "signup") renderSignup();
+  else if (tab === "line") renderLine();
+  else if (tab === "attend") renderAttend();
   else if (tab === "pay") renderPay();
   else if (tab === "teacher") renderTeacher();
   else if (tab === "admin") renderAdmin();
@@ -711,17 +1010,29 @@ function render() {
 }
 
 document.querySelectorAll(".tab").forEach(t => {
-  t.onclick = () => { tab = t.dataset.tab; editing = null; presetCourse = null; render(); };
+  t.onclick = () => { tab = t.dataset.tab; editing = null; presetCourse = null; signupDone = null; render(); };
 });
 $("resetBtn").onclick = () => {
   if (!confirm("要把所有資料恢復成範例嗎？")) return;
   data = JSON.parse(JSON.stringify(SAMPLE));
   courseId = data.courses[0].id;
-  editing = null; presetCourse = null;
+  editing = null; presetCourse = null; signupDone = null; lineRec = null;
   save(); render(); toast("已恢復範例資料");
 };
 
+$("tourBtn").onclick = startTour;
+
+// 網址後面加 #attend、#pay… 可以直接打開那一頁（LINE 傳「點名」的連結就是用這個）
+const TABS = ["signup", "line", "attend", "pay", "teacher", "report", "admin"];
+const hashTab = location.hash.slice(1);
+if (TABS.includes(hashTab)) tab = hashTab;
+
 render();
+
+// 第一次來的人自動播放 6 步導覽（從 LINE 連結直接進點名頁的不播）
+let tourSeen = false;
+try { tourSeen = !!localStorage.getItem(TOUR_KEY); } catch (e) {}
+if (!tourSeen && !hashTab) setTimeout(startTour, 600);
 </script>
 </body>
 </html>
