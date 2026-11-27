@@ -65,7 +65,12 @@
   .total{display:flex;justify-content:space-between;font-size:15px;padding-top:10px}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.show{opacity:1}
-  @media (max-width:480px){.grid{grid-template-columns:1fr}.tab{font-size:13px}}
+  .form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+  .form input,.form select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff;color:var(--text)}
+  .form .full{grid-column:1/-1}
+  .btn.del{color:var(--bad);border-color:#fca5a5}
+  @media (max-width:480px){.grid{grid-template-columns:1fr}.tab{font-size:13px}.form{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -84,6 +89,7 @@
       <button class="tab" data-tab="pay">學生收費</button>
       <button class="tab" data-tab="teacher">老師結算</button>
       <button class="tab" data-tab="report">月報表</button>
+      <button class="tab" data-tab="admin">後台管理</button>
     </div>
   </div>
 </header>
@@ -135,8 +141,11 @@ const NEXT = { none: "present", present: "late", late: "leave", leave: "none" };
 
 let data = load();
 let tab = "attend";
-let courseId = data.courses[0].id;
+let courseId = data.courses[0] ? data.courses[0].id : null;
 let payFilter = "all";
+let adminTab = "student";   // 後台：student 學員 / course 課程 / teacher 老師
+let editing = null;         // 正在編輯的資料 id（null = 新增）
+let presetCourse = null;    // 從點名頁按「新增學員」時預設的課程
 
 // ===== 存取（瀏覽器暫存，只為了 Demo 重新整理後不消失） =====
 function load() {
@@ -192,6 +201,11 @@ function copyText(text) {
 
 // ===== 畫面：今日點名 =====
 function renderAttend() {
+  if (!data.courses.length) {
+    $("view").innerHTML = `<div class="card hint">目前沒有任何課程，請到「後台管理 → 課程」新增。</div>`;
+    return;
+  }
+  if (!courseOf(courseId)) courseId = data.courses[0].id;
   const list = recordsOf(courseId);
   const c = courseOf(courseId);
   const arrived = list.filter(r => r.status === "present" || r.status === "late").length;
@@ -206,9 +220,13 @@ function renderAttend() {
       <div class="meta" style="margin-bottom:8px">授課老師：${esc(teacherOf(c.teacher).name)}</div>
       <div class="row">
         <span class="hint">點學員右邊的按鈕切換：未點名 → 出席 → 遲到 → 請假</span>
-        <button class="btn primary" id="allPresent">全部出席</button>
+        <div class="actions">
+          <button class="btn" id="goAdd">＋新增學員</button>
+          <button class="btn primary" id="allPresent">全部出席</button>
+        </div>
       </div>
     </div>`;
+  if (!list.length) html += `<div class="card hint">這堂課還沒有學員，按「＋新增學員」加一位試試看。</div>`;
 
   list.forEach(r => {
     const s = STATUS[r.status];
@@ -226,6 +244,10 @@ function renderAttend() {
   $("view").innerHTML = html;
 
   $("courseSel").onchange = (e) => { courseId = e.target.value; render(); };
+  $("goAdd").onclick = () => {
+    tab = "admin"; adminTab = "student"; editing = null; presetCourse = courseId;
+    render(); window.scrollTo(0, 0);
+  };
   $("allPresent").onclick = () => {
     recordsOf(courseId).forEach(r => { if (r.status === "none") r.status = "present"; });
     save(); render(); toast("未點名的人已全部設為出席");
@@ -477,22 +499,225 @@ function exportCSV() {
   toast("CSV 已下載，可用 Excel 開啟");
 }
 
+// ===== 畫面：後台管理（新增／修改／刪除） =====
+const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(t)}</option>`;
+const val = (id) => $(id).value.trim();
+
+function renderAdmin() {
+  const tabs = [["student", "學員"], ["course", "課程"], ["teacher", "老師"]];
+  let html = `
+    <div class="card">
+      <div class="row"><b>後台管理</b><span class="pill gray">可新增・修改・刪除</span></div>
+      <div class="hint" style="margin-top:4px">試玩版可以隨意改，改壞了按右上角「重置範例」就會恢復。</div>
+      <div class="filters" style="margin-top:10px">
+        ${tabs.map(([k, t]) => `<button class="btn ${adminTab === k ? "on" : ""}" data-admin="${k}">${t}</button>`).join("")}
+      </div>
+    </div>`;
+  if (adminTab === "student") html += adminStudentHTML();
+  else if (adminTab === "course") html += adminCourseHTML();
+  else html += adminTeacherHTML();
+  $("view").innerHTML = html;
+
+  document.querySelectorAll("[data-admin]").forEach(b => {
+    b.onclick = () => { adminTab = b.dataset.admin; editing = null; presetCourse = null; render(); };
+  });
+  document.querySelectorAll("[data-edit]").forEach(b => {
+    b.onclick = () => { editing = b.dataset.edit; render(); window.scrollTo(0, 0); };
+  });
+  document.querySelectorAll("[data-del]").forEach(b => {
+    b.onclick = () => removeItem(b.dataset.del);
+  });
+  const cancel = $("f_cancel");
+  if (cancel) cancel.onclick = () => { editing = null; render(); };
+  const saveBtn = $("f_save");
+  if (saveBtn) saveBtn.onclick = saveItem;
+}
+
+// ---- 學員 ----
+function adminStudentHTML() {
+  if (!data.courses.length) return `<div class="card hint">請先到「課程」新增至少一堂課，才能加學員。</div>`;
+  const r = editing ? data.records.find(x => x.id === editing) : null;
+  const cur = r || { name: "", phone: "", course: presetCourse || courseId || data.courses[0].id, method: "轉帳", paid: false, note: "" };
+  let html = `
+    <div class="card">
+      <b>${r ? "修改學員：" + esc(r.name) : "＋ 新增學員"}</b>
+      <div class="form">
+        <label>姓名<input id="f_name" type="text" value="${esc(cur.name)}" placeholder="例如：王小明"></label>
+        <label>電話<input id="f_phone" type="tel" value="${esc(cur.phone)}" placeholder="0900-000-000"></label>
+        <label class="full">報名課程<select id="f_course">${data.courses.map(c => opt(c.id, `${c.name}（${c.time}）`, cur.course)).join("")}</select></label>
+        <label>付款方式<select id="f_method">${opt("轉帳", "轉帳", cur.method)}${opt("現金", "現金", cur.method)}</select></label>
+        <label>繳費狀態<select id="f_paid">${opt("0", "未繳", cur.paid ? "1" : "0")}${opt("1", "已繳", cur.paid ? "1" : "0")}</select></label>
+        <label class="full">備註<input id="f_note" type="text" value="${esc(cur.note)}" placeholder="選填"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        ${r ? `<button class="btn" id="f_cancel">取消</button>` : ""}
+        <button class="btn primary" id="f_save">${r ? "儲存修改" : "新增學員"}</button>
+      </div>
+    </div>
+    <div class="hint" style="margin:4px 2px 8px">目前共 ${data.records.length} 位學員報名紀錄</div>`;
+  data.records.forEach(x => {
+    const c = courseOf(x.course);
+    html += `
+      <div class="card row">
+        <div>
+          <div class="name">${esc(x.name)} <span class="pill ${x.paid ? "paid" : "unpaid"}">${x.paid ? "已繳" : "未繳"}</span></div>
+          <div class="meta">${esc(c ? c.name : "（課程已刪除）")}・${esc(x.phone)}</div>
+        </div>
+        <div class="actions">
+          <button class="btn" data-edit="${x.id}">修改</button>
+          <button class="btn del" data-del="${x.id}">刪除</button>
+        </div>
+      </div>`;
+  });
+  return html;
+}
+
+// ---- 課程 ----
+function adminCourseHTML() {
+  if (!data.teachers.length) return `<div class="card hint">請先到「老師」新增至少一位老師，才能開課。</div>`;
+  const c = editing ? courseOf(editing) : null;
+  const cur = c || { name: "", time: "", fee: "", teacher: data.teachers[0].id, sessions: 1 };
+  let html = `
+    <div class="card">
+      <b>${c ? "修改課程：" + esc(c.name) : "＋ 新增課程"}</b>
+      <div class="form">
+        <label class="full">課程名稱<input id="f_name" type="text" value="${esc(cur.name)}" placeholder="例如：週三黏土手作班"></label>
+        <label>上課時間<input id="f_time" type="text" value="${esc(cur.time)}" placeholder="例如：12/10 19:00"></label>
+        <label>每人費用（元）<input id="f_fee" type="number" min="0" value="${esc(cur.fee)}" placeholder="例如：600"></label>
+        <label>授課老師<select id="f_teacher">${data.teachers.map(t => opt(t.id, t.name, cur.teacher)).join("")}</select></label>
+        <label>堂數<input id="f_sessions" type="number" min="1" value="${esc(cur.sessions)}"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        ${c ? `<button class="btn" id="f_cancel">取消</button>` : ""}
+        <button class="btn primary" id="f_save">${c ? "儲存修改" : "新增課程"}</button>
+      </div>
+    </div>
+    <div class="hint" style="margin:4px 2px 8px">目前共 ${data.courses.length} 堂課</div>`;
+  data.courses.forEach(x => {
+    const t = teacherOf(x.teacher);
+    html += `
+      <div class="card row">
+        <div>
+          <div class="name">${esc(x.name)} <span class="meta">${money(x.fee)}</span></div>
+          <div class="meta">${esc(x.time)}・${esc(t ? t.name : "未指定")}・${recordsOf(x.id).length} 人報名</div>
+        </div>
+        <div class="actions">
+          <button class="btn" data-edit="${x.id}">修改</button>
+          <button class="btn del" data-del="${x.id}">刪除</button>
+        </div>
+      </div>`;
+  });
+  return html;
+}
+
+// ---- 老師 ----
+function adminTeacherHTML() {
+  const t = editing ? teacherOf(editing) : null;
+  const cur = t || { name: "", mode: "pct", value: 60 };
+  let html = `
+    <div class="card">
+      <b>${t ? "修改老師：" + esc(t.name) : "＋ 新增老師"}</b>
+      <div class="form">
+        <label class="full">老師稱呼<input id="f_name" type="text" value="${esc(cur.name)}" placeholder="例如：林老師"></label>
+        <label>拆帳方式<select id="f_mode">${opt("pct", "照實收學費抽成（%）", cur.mode)}${opt("hour", "按堂給鐘點費（元／堂）", cur.mode)}</select></label>
+        <label>抽成 % 或 每堂金額<input id="f_value" type="number" min="0" value="${esc(cur.value)}"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        ${t ? `<button class="btn" id="f_cancel">取消</button>` : ""}
+        <button class="btn primary" id="f_save">${t ? "儲存修改" : "新增老師"}</button>
+      </div>
+    </div>
+    <div class="hint" style="margin:4px 2px 8px">目前共 ${data.teachers.length} 位老師</div>`;
+  data.teachers.forEach(x => {
+    const n = data.courses.filter(c => c.teacher === x.id).length;
+    html += `
+      <div class="card row">
+        <div>
+          <div class="name">${esc(x.name)}</div>
+          <div class="meta">${esc(ruleText(x))}・負責 ${n} 堂課</div>
+        </div>
+        <div class="actions">
+          <button class="btn" data-edit="${x.id}">修改</button>
+          <button class="btn del" data-del="${x.id}">刪除</button>
+        </div>
+      </div>`;
+  });
+  return html;
+}
+
+function saveItem() {
+  const name = val("f_name");
+  if (!name) { toast("名稱不能空白"); return; }
+
+  if (adminTab === "student") {
+    const fields = { name, phone: val("f_phone"), course: val("f_course"), method: val("f_method"), paid: val("f_paid") === "1", note: val("f_note") };
+    if (editing) Object.assign(data.records.find(x => x.id === editing), fields);
+    else data.records.push({ id: uid("r"), status: "none", ...fields });
+    courseId = fields.course;
+  } else if (adminTab === "course") {
+    const fee = Number(val("f_fee")), sessions = Number(val("f_sessions"));
+    if (val("f_fee") === "" || isNaN(fee) || fee < 0) { toast("費用請填 0 以上的數字"); return; }
+    if (isNaN(sessions) || sessions < 1) { toast("堂數至少 1 堂"); return; }
+    const fields = { name, time: val("f_time") || "時間未定", fee, teacher: val("f_teacher"), sessions };
+    if (editing) Object.assign(courseOf(editing), fields);
+    else { const id = uid("c"); data.courses.push({ id, ...fields }); courseId = id; }
+  } else {
+    const mode = val("f_mode"), value = Number(val("f_value"));
+    if (isNaN(value) || value < 0 || (mode === "pct" && value > 100)) { toast(mode === "pct" ? "抽成請填 0～100" : "金額不能是負數"); return; }
+    const fields = { name, mode, value };
+    if (editing) Object.assign(teacherOf(editing), fields);
+    else data.teachers.push({ id: uid("t"), settled: false, ...fields });
+  }
+  toast(editing ? `已儲存「${name}」` : `已新增「${name}」`);
+  editing = null; presetCourse = null;
+  save(); render();
+}
+
+function removeItem(id) {
+  if (adminTab === "student") {
+    const r = data.records.find(x => x.id === id);
+    if (!confirm(`確定刪除學員「${r.name}」嗎？`)) return;
+    data.records = data.records.filter(x => x.id !== id);
+    toast(`已刪除「${r.name}」`);
+  } else if (adminTab === "course") {
+    const c = courseOf(id);
+    const n = recordsOf(id).length;
+    if (!confirm(`確定刪除課程「${c.name}」嗎？` + (n ? `\n這堂課的 ${n} 筆學員報名紀錄也會一起刪除。` : ""))) return;
+    data.courses = data.courses.filter(x => x.id !== id);
+    data.records = data.records.filter(x => x.course !== id);
+    if (courseId === id) courseId = data.courses[0] ? data.courses[0].id : null;
+    toast(`已刪除「${c.name}」`);
+  } else {
+    const t = teacherOf(id);
+    const n = data.courses.filter(c => c.teacher === id).length;
+    if (n) { toast(`${t.name} 還有 ${n} 堂課，請先把課程改給別的老師或刪除`); return; }
+    if (!confirm(`確定刪除老師「${t.name}」嗎？`)) return;
+    data.teachers = data.teachers.filter(x => x.id !== id);
+    toast(`已刪除「${t.name}」`);
+  }
+  if (editing === id) editing = null;
+  save(); render();
+}
+
 // ===== 主控 =====
 function render() {
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
   if (tab === "attend") renderAttend();
   else if (tab === "pay") renderPay();
   else if (tab === "teacher") renderTeacher();
+  else if (tab === "admin") renderAdmin();
   else renderReport();
 }
 
 document.querySelectorAll(".tab").forEach(t => {
-  t.onclick = () => { tab = t.dataset.tab; render(); };
+  t.onclick = () => { tab = t.dataset.tab; editing = null; presetCourse = null; render(); };
 });
 $("resetBtn").onclick = () => {
   if (!confirm("要把所有資料恢復成範例嗎？")) return;
   data = JSON.parse(JSON.stringify(SAMPLE));
   courseId = data.courses[0].id;
+  editing = null; presetCourse = null;
   save(); render(); toast("已恢復範例資料");
 };
 
