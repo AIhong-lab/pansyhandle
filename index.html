@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>三色堇工作室｜點名收帳系統 Demo</title>
+<title>範例教室｜點名收帳系統 Demo</title>
 <style>
   :root{
     --main:#4f46e5; --main-dark:#3730a3; --main-soft:#eef2ff;
@@ -74,7 +74,7 @@
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>三色堇工作室 <span class="badge">Demo 展示版</span></h1>
+        <h1>範例教室 <span class="badge">Demo 展示版</span></h1>
         <div class="sub">課程點名 × 學生收費 × 老師結算 × 月報表</div>
       </div>
       <button class="reset" id="resetBtn">重置範例</button>
@@ -124,7 +124,7 @@ const SAMPLE = {
   ]
 };
 
-const STORE_KEY = "sansejin_demo_v2";
+const STORE_KEY = "classroom_demo_v2";
 const STATUS = {
   none:    { text: "未點名", cls: "s-none" },
   present: { text: "出席",   cls: "s-present" },
@@ -471,7 +471,7 @@ function exportCSV() {
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = "三色堇_對帳表_範例.csv";
+  a.download = "範例教室_對帳表_範例.csv";
   a.click();
   URL.revokeObjectURL(url);
   toast("CSV 已下載，可用 Excel 開啟");
