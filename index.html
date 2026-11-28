@@ -317,11 +317,68 @@ async function initAccess() {
 // ===== LINE 訊息內容（點名、收費、結算、LINE 預覽共用） =====
 const SITE_URL = location.origin + location.pathname;
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSclbTg23wJyzxN9H2t7mrpcQpN9sCR-cKXeAkhSrV3z4k4-qbBjusyXH82xGBnf8qPWr_19qzzwQhU/pubhtml";
-const BANK = "範例銀行（000）帳號 0000-1234-5678（示範用）";
+// ===== 設定表：會變的東西都放這裡，改設定就好，不用碰程式 =====
+const DEF_SET = {
+  shop: "範例教室",
+  bank: "範例銀行（000）帳號 0000-1234-5678（示範用）",
+  leaveWord: "請假",
+  payNote: "轉帳後麻煩回傳帳號後五碼，謝謝！"
+};
+const SET_LABEL = { shop: "教室名稱", bank: "匯款資訊", leaveWord: "請假關鍵字", payNote: "催繳訊息結尾" };
+const S = () => Object.assign({}, DEF_SET, data.settings || {});
+const nowText = () => new Date().toLocaleString("zh-TW", { hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+function addLog(what) {
+  if (!data.log) data.log = [];
+  data.log.unshift({ t: nowText(), what });
+  data.log = data.log.slice(0, 30);
+}
+
+// ===== 備份／還原／練習模式（Demo 存在瀏覽器；正式版是試算表的備份副本） =====
+const BK_KEY = "classroom_demo_backups_v1", PR_KEY = "classroom_demo_practice_v1";
+function loadBk() { try { return JSON.parse(localStorage.getItem(BK_KEY)) || []; } catch (e) { return []; } }
+function saveBk(list) { try { localStorage.setItem(BK_KEY, JSON.stringify(list.slice(0, 5))); } catch (e) {} }
+function makeBackup(note) {
+  const list = loadBk();
+  list.unshift({ t: nowText(), note, data: JSON.parse(JSON.stringify(data)) });
+  saveBk(list);
+}
+function inPractice() { try { return !!localStorage.getItem(PR_KEY); } catch (e) { return false; } }
+function afterDataSwap() {
+  courseId = data.courses[0] ? data.courses[0].id : null;
+  editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null;
+}
+
+// 系統自我檢查：正式版每天自動跑一次，有異常用 LINE 通知老闆本人
+function runCheck() {
+  const out = [];
+  const add = (ok, text) => out.push({ ok, text });
+  const lost = data.records.filter(r => !courseOf(r.course));
+  add(!lost.length, lost.length ? `有 ${lost.length} 筆報名找不到對應的課程` : "每筆報名都對得到課程");
+  const noT = data.courses.filter(c => !teacherOf(c.teacher));
+  add(!noT.length, noT.length ? `「${noT.map(c => c.name).join("、")}」沒有指定老師` : "每堂課都有老師");
+  const over = data.courses.filter(c => capOf(c) && recordsOf(c.id).length > capOf(c));
+  add(!over.length, over.length ? `「${over.map(c => c.name).join("、")}」正取人數超過名額（老闆手動超收的話可忽略）` : "正取人數沒有超過名額");
+  const seen = {}, dup = [];
+  data.records.forEach(r => { const k = r.course + "|" + r.name + "|" + digits(r.phone); if (seen[k]) dup.push(r.name); seen[k] = 1; });
+  add(!dup.length, dup.length ? `重複報名：${dup.join("、")}` : "沒有重複報名");
+  const bad = data.records.filter(r => digits(r.phone).length < 8);
+  add(!bad.length, bad.length ? `${bad.map(r => r.name).join("、")} 的電話不完整` : "每筆報名都有可聯絡的電話");
+  add(loadBk().length > 0, loadBk().length ? `最近一次備份：${loadBk()[0].t}` : "還沒有任何備份，建議先按「立刻備份」");
+  return out;
+}
+
+// 給 AI 看的系統說明：貼給 Gemini，它就知道這套系統長什麼樣子
+function aiBrief() {
+  const st = S();
+  return `【這套系統是什麼】\n${st.shop}的報名、點名、收費、老師結算系統。資料放在 Google 試算表，程式是 Apps Script，通知走 LINE 官方帳號。\n\n` +
+    `【資料有哪幾張表】\n1. 課程：名稱、時間、費用、堂數、老師、名額上限（0＝不限）\n2. 報名：學員、電話、課程、繳費、付款方式、出席、查詢碼、正取或候補\n3. 老師：姓名、結算方式（抽成或按堂）\n4. 設定：${Object.values(SET_LABEL).join("、")}\n\n` +
+    `【目前規模】課程 ${data.courses.length} 堂、報名 ${data.records.length} 筆、老師 ${data.teachers.length} 位\n\n` +
+    `【請你遵守的規則】\n1. 一次只改一個地方，改完告訴我改了哪一段。\n2. 改之前先提醒我備份。\n3. 不要動「報名」和「課程」兩張表的欄位順序。\n4. 文字、金額、名額這類設定，請教我去「設定」表改，不要寫死在程式裡。\n5. 改完給我 3 個測試步驟，讓我自己確認有沒有壞。`;
+}
 function remindText(r) {
   const c = courseOf(r.course);
   return `${r.name} 您好，提醒您「${c.name}」（${c.time}）的課程費用 ${money(c.fee)} 尚未收到。` +
-    (r.method === "轉帳" ? "轉帳後麻煩回傳帳號後五碼，謝謝！" : "上課當天現場繳交即可，謝謝！");
+    (r.method === "轉帳" ? S().payNote : "上課當天現場繳交即可，謝謝！");
 }
 function slipText(t) {
   const courses = data.courses.filter(c => c.teacher === t.id);
@@ -337,19 +394,19 @@ function signupText(r) {
   const c = courseOf(r.course);
   const t = teacherOf(c.teacher);
   const codeLine = r.code ? `\n查詢碼：${r.code}（查詢或取消報名用）` : "";
-  if (r.wait) return `【範例教室】${r.name} 已排入候補（第 ${waitOf(c.id).indexOf(r) + 1} 位）\n課程：${c.name}\n時間：${c.time}\n` +
+  if (r.wait) return `【${S().shop}】${r.name} 已排入候補（第 ${waitOf(c.id).indexOf(r) + 1} 位）\n課程：${c.name}\n時間：${c.time}\n` +
     `這堂課目前額滿。有人取消時系統會自動遞補並通知您，遞補前不用繳費。` + codeLine;
-  return `【範例教室】${r.name} 報名成功 🎉\n課程：${c.name}\n時間：${c.time}\n老師：${t ? t.name : "待定"}\n費用：${money(c.fee)}\n` +
+  return `【${S().shop}】${r.name} 報名成功 🎉\n課程：${c.name}\n時間：${c.time}\n老師：${t ? t.name : "待定"}\n費用：${money(c.fee)}\n` +
     (r.paid ? "繳費：已收到，謝謝！" :
-      r.method === "轉帳" ? `繳費：請轉帳到 ${BANK}，完成後回傳帳號後五碼。` : "繳費：上課當天現場繳交即可。") +
-    `\n要請假直接在這裡回覆「請假」就好。` + codeLine;
+      r.method === "轉帳" ? `繳費：請轉帳到 ${S().bank}，完成後回傳帳號後五碼。` : "繳費：上課當天現場繳交即可。") +
+    `\n要請假直接在這裡回覆「${S().leaveWord}」就好。` + codeLine;
 }
 function beforeClassText(r) {
   const c = courseOf(r.course);
   const t = teacherOf(c.teacher);
-  return `【範例教室】${r.name} 您好，提醒您明天 ${c.time} 有「${c.name}」（${t ? t.name : "老師"}）。\n` +
+  return `【${S().shop}】${r.name} 您好，提醒您明天 ${c.time} 有「${c.name}」（${t ? t.name : "老師"}）。\n` +
     (r.paid ? "" : `費用 ${money(c.fee)} 還沒收到，${r.method === "轉帳" ? "轉帳後回傳後五碼即可" : "當天現場繳交即可"}。\n`) +
-    `不能來的話回覆「請假」，系統會自動幫您登記。`;
+    `不能來的話回覆「${S().leaveWord}」，系統會自動幫您登記。`;
 }
 function rollText() {
   const c = courseOf(courseId) || data.courses[0];
@@ -551,7 +608,7 @@ const LINE_TYPES = [
 function phoneHTML(msgs) {
   return `
     <div class="phone">
-      <div class="lhead"><span>‹</span><b>範例教室</b><span class="lsub">官方帳號</span></div>
+      <div class="lhead"><span>‹</span><b>${esc(S().shop)}</b><span class="lsub">官方帳號</span></div>
       <div class="lbody">
         ${msgs.map(m => m.who === "me"
           ? `<div class="lmsg me"><span class="ltime">已讀<br>10:02</span><div class="lbub">${esc(m.text)}</div></div>`
@@ -984,19 +1041,21 @@ const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" :
 const val = (id) => $(id).value.trim();
 
 function renderAdmin() {
-  const tabs = [["student", "學員"], ["course", "課程"], ["teacher", "老師"]];
+  const tabs = [["student", "學員"], ["course", "課程"], ["teacher", "老師"], ["setting", "設定與備份"]];
   let html = `
     <div class="card">
       <div class="row"><b>後台管理</b><span class="pill gray">可新增・修改・刪除</span></div>
-      <div class="hint" style="margin-top:4px">試玩版可以隨意改，改壞了按右上角「重置範例」就會恢復。</div>
+      <div class="hint" style="margin-top:4px">試玩版可以隨意改，改壞了按右上角「重置範例」就會恢復。「設定與備份」是正式版也會有的保險。</div>
       <div class="filters" style="margin-top:10px">
         ${tabs.map(([k, t]) => `<button class="btn ${adminTab === k ? "on" : ""}" data-admin="${k}">${t}</button>`).join("")}
       </div>
     </div>`;
   if (adminTab === "student") html += adminStudentHTML();
   else if (adminTab === "course") html += adminCourseHTML();
+  else if (adminTab === "setting") html += adminSettingHTML();
   else html += adminTeacherHTML();
   $("view").innerHTML = html;
+  if (adminTab === "setting") bindSetting();
 
   document.querySelectorAll("[data-admin]").forEach(b => {
     b.onclick = () => { adminTab = b.dataset.admin; editing = null; presetCourse = null; render(); };
@@ -1020,6 +1079,98 @@ function renderAdmin() {
       toast(`${r.name} 已改為正取（要不要超收，由老闆決定）`);
     };
   });
+}
+
+// ---- 設定與備份 ----
+let checkResult = null;
+function adminSettingHTML() {
+  const st = S(), bks = loadBk(), log = data.log || [];
+  return `
+    <div class="card">
+      <div class="row"><b>① 設定表</b><span class="pill gray">改這裡，不用碰程式</span></div>
+      <div class="hint" style="margin-top:4px">會變的東西都集中在這張表。改完去「LINE 通知」看，訊息就跟著變了。</div>
+      <div class="form">
+        ${Object.keys(SET_LABEL).map(k => `<label class="full">${SET_LABEL[k]}<input id="set_${k}" type="text" value="${esc(st[k])}"></label>`).join("")}
+      </div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn primary" id="set_save">儲存設定</button>
+        <button class="btn" id="set_see">去看 LINE 訊息</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row"><b>② 備份與還原</b><span class="pill gray">保留最近 5 份</span></div>
+      <div class="hint" style="margin-top:4px">要改東西之前先備份。改壞了，按一下就回到原樣。</div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn primary" id="bk_make">立刻備份</button>
+        ${inPractice() ? "" : `<button class="btn" id="pr_start">開始練習（改壞也沒關係）</button>`}
+      </div>
+      ${bks.length ? bks.map((b, i) => `
+        <div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb">
+          <div><div class="name">${esc(b.t)}</div><div class="meta">${esc(b.note)}・報名 ${b.data.records.length} 筆</div></div>
+          <button class="btn" data-restore="${i}">還原到這份</button>
+        </div>`).join("") : `<div class="meta" style="margin-top:10px">還沒有備份。</div>`}
+    </div>
+    <div class="card">
+      <div class="row"><b>③ 系統自我檢查</b><span class="pill gray">正式版每天自動跑</span></div>
+      <div class="hint" style="margin-top:4px">正式版每天自己檢查一次，有異常用 LINE 通知老闆本人，不會安靜地壞掉。</div>
+      <div class="actions" style="margin-top:12px"><button class="btn primary" id="ck_run">現在檢查一次</button></div>
+      ${checkResult ? checkResult.map(c => `<div class="meta" style="margin-top:8px">${c.ok ? "✅" : "⚠️"} ${esc(c.text)}</div>`).join("") : ""}
+    </div>
+    <div class="card">
+      <div class="row"><b>④ 給 AI 看的系統說明</b><span class="pill gray">想自己改功能時用</span></div>
+      <div class="hint" style="margin-top:4px">把這段貼給 Gemini，它就知道你的系統長什麼樣子、有哪些規矩。陪跑課會教你怎麼用。</div>
+      <pre class="meta" style="white-space:pre-wrap;margin-top:10px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px">${esc(aiBrief())}</pre>
+      <div class="actions" style="margin-top:12px"><button class="btn primary" id="ai_copy">複製說明</button></div>
+    </div>
+    <div class="card">
+      <div class="row"><b>⑤ 修改紀錄</b><span class="pill gray">誰在什麼時候改了什麼</span></div>
+      ${log.length ? log.slice(0, 8).map(l => `<div class="meta" style="margin-top:8px">${esc(l.t)}　${esc(l.what)}</div>`).join("") : `<div class="meta" style="margin-top:8px">還沒有修改紀錄。改一次設定試試看。</div>`}
+    </div>`;
+}
+function bindSetting() {
+  $("set_save").onclick = () => {
+    const old = S(), next = {}, changed = [];
+    for (const k of Object.keys(SET_LABEL)) {
+      next[k] = val("set_" + k);
+      if (!next[k]) { toast(`「${SET_LABEL[k]}」不能空白`); return; }
+      if (next[k] !== old[k]) changed.push(SET_LABEL[k]);
+    }
+    if (!changed.length) { toast("沒有改到任何設定"); return; }
+    makeBackup("改設定前自動備份");
+    data.settings = next;
+    addLog(`改設定：${changed.join("、")}`);
+    track("try", "修改設定表");
+    save(); render();
+    toast("已儲存，改之前的樣子也幫你備份好了");
+  };
+  $("set_see").onclick = () => { tab = "line"; render(); window.scrollTo(0, 0); };
+  $("bk_make").onclick = () => {
+    makeBackup("手動備份"); track("try", "手動備份");
+    render(); toast("已備份");
+  };
+  const ps = $("pr_start");
+  if (ps) ps.onclick = () => {
+    try { localStorage.setItem(PR_KEY, JSON.stringify(data)); } catch (e) {}
+    track("try", "開始練習模式");
+    render(); toast("練習開始：隨便改，等一下可以整個放棄");
+  };
+  document.querySelectorAll("[data-restore]").forEach(b => {
+    b.onclick = () => {
+      const bk = loadBk()[Number(b.dataset.restore)];
+      if (!bk || !confirm(`確定還原到 ${bk.t} 的備份嗎？現在的資料會先自動備份一份。`)) return;
+      makeBackup("還原前自動備份");
+      data = JSON.parse(JSON.stringify(bk.data));
+      addLog(`還原到 ${bk.t} 的備份`);
+      afterDataSwap(); track("try", "還原備份");
+      save(); render(); toast("已還原");
+    };
+  });
+  $("ck_run").onclick = () => {
+    checkResult = runCheck(); track("try", "系統自我檢查");
+    render();
+    toast(checkResult.every(c => c.ok) ? "檢查完成，一切正常" : "檢查完成，有需要留意的地方");
+  };
+  $("ai_copy").onclick = () => { track("try", "複製給 AI 的系統說明"); copyText(aiBrief()); };
 }
 
 // ---- 學員 ----
@@ -1200,7 +1351,31 @@ function removeItem(id) {
 }
 
 // ===== 主控 =====
+function renderPractice() {
+  let bar = $("practiceBar");
+  if (!inPractice()) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "practiceBar"; bar.className = "notice";
+    $("view").parentNode.insertBefore(bar, $("view"));
+  }
+  bar.innerHTML = `<b>練習模式中</b>：現在怎麼改都不會弄壞原本的資料。
+    <div class="actions" style="margin-top:8px">
+      <button class="btn" id="pr_keep">保留這些修改</button>
+      <button class="btn del" id="pr_drop">全部放棄，回到練習前</button>
+    </div>`;
+  $("pr_keep").onclick = () => {
+    try { localStorage.removeItem(PR_KEY); } catch (e) {}
+    addLog("結束練習：保留修改"); save(); render(); toast("已保留修改");
+  };
+  $("pr_drop").onclick = () => {
+    try { data = JSON.parse(localStorage.getItem(PR_KEY)); localStorage.removeItem(PR_KEY); } catch (e) {}
+    addLog("結束練習：放棄修改，回到練習前");
+    afterDataSwap(); save(); render(); toast("已回到練習前的樣子");
+  };
+}
 function render() {
+  renderPractice();
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
   const on = document.querySelector(".tab.active"), bar = document.querySelector(".tabs");
   if (on && (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth))
@@ -1222,7 +1397,8 @@ $("resetBtn").onclick = () => {
   data = JSON.parse(JSON.stringify(SAMPLE));
   track("try", "重置範例");
   courseId = data.courses[0].id;
-  editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null;
+  editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null; checkResult = null;
+  try { localStorage.removeItem(PR_KEY); } catch (e) {}
   save(); render(); toast("已恢復範例資料");
 };
 
