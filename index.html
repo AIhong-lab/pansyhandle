@@ -146,26 +146,29 @@ const SAMPLE = {
     { id: "t3", name: "陳老師", mode: "pct",  value: 50,   settled: true  }
   ],
   courses: [
-    { id: "c1", name: "週六繪本手作課", time: "11/28 14:00", fee: 650, teacher: "t1", sessions: 1 },
-    { id: "c2", name: "週日水彩速寫班", time: "11/29 10:00", fee: 800, teacher: "t2", sessions: 1 },
-    { id: "c3", name: "大人繪本夜讀會", time: "12/04 19:30", fee: 350, teacher: "t3", sessions: 1 }
+    { id: "c1", name: "週六繪本手作課", time: "11/28 14:00", fee: 650, teacher: "t1", sessions: 1, cap: 4 },
+    { id: "c2", name: "週日水彩速寫班", time: "11/29 10:00", fee: 800, teacher: "t2", sessions: 1, cap: 6 },
+    { id: "c3", name: "大人繪本夜讀會", time: "12/04 19:30", fee: 350, teacher: "t3", sessions: 1, cap: 0 }
   ],
+  // cap: 名額上限（0 = 不限）
   // status: none 未點名 / present 出席 / late 遲到 / leave 請假
+  // code: 報名時給的 4 碼查詢碼（家長查詢／取消用） / wait: true = 候補
   records: [
-    { id: "r1",  course: "c1", name: "林小晴", phone: "0900-000-001", paid: true,  method: "轉帳", note: "自備剪刀", status: "present" },
-    { id: "r2",  course: "c1", name: "陳宇軒", phone: "0900-000-002", paid: false, method: "現金", note: "現場收現金", status: "present" },
-    { id: "r3",  course: "c1", name: "張恩齊", phone: "0900-000-003", paid: true,  method: "轉帳", note: "改約下週補課", status: "leave" },
-    { id: "r4",  course: "c1", name: "黃品妍", phone: "0900-000-004", paid: false, method: "轉帳", note: "尚未回報帳號後五碼", status: "none" },
-    { id: "r5",  course: "c2", name: "吳承恩", phone: "0900-000-005", paid: true,  method: "轉帳", note: "", status: "present" },
-    { id: "r6",  course: "c2", name: "李沐晨", phone: "0900-000-006", paid: true,  method: "現金", note: "", status: "late" },
-    { id: "r7",  course: "c2", name: "王語彤", phone: "0900-000-007", paid: false, method: "轉帳", note: "說月底一起繳", status: "none" },
-    { id: "r8",  course: "c3", name: "許家豪", phone: "0900-000-008", paid: true,  method: "轉帳", note: "", status: "present" },
-    { id: "r9",  course: "c3", name: "鄭雅文", phone: "0900-000-009", paid: true,  method: "現金", note: "", status: "present" },
-    { id: "r10", course: "c3", name: "蔡佳穎", phone: "0900-000-010", paid: false, method: "轉帳", note: "", status: "none" }
+    { id: "r1",  code: "1001", course: "c1", name: "林小晴", phone: "0900-000-001", paid: true,  method: "轉帳", note: "自備剪刀", status: "present" },
+    { id: "r2",  code: "1002", course: "c1", name: "陳宇軒", phone: "0900-000-002", paid: false, method: "現金", note: "現場收現金", status: "present" },
+    { id: "r3",  code: "1003", course: "c1", name: "張恩齊", phone: "0900-000-003", paid: true,  method: "轉帳", note: "改約下週補課", status: "leave" },
+    { id: "r4",  code: "1004", course: "c1", name: "黃品妍", phone: "0900-000-004", paid: false, method: "轉帳", note: "尚未回報帳號後五碼", status: "none" },
+    { id: "r5",  code: "1005", course: "c2", name: "吳承恩", phone: "0900-000-005", paid: true,  method: "轉帳", note: "", status: "present" },
+    { id: "r6",  code: "1006", course: "c2", name: "李沐晨", phone: "0900-000-006", paid: true,  method: "現金", note: "", status: "late" },
+    { id: "r7",  code: "1007", course: "c2", name: "王語彤", phone: "0900-000-007", paid: false, method: "轉帳", note: "說月底一起繳", status: "none" },
+    { id: "r8",  code: "1008", course: "c3", name: "許家豪", phone: "0900-000-008", paid: true,  method: "轉帳", note: "", status: "present" },
+    { id: "r9",  code: "1009", course: "c3", name: "鄭雅文", phone: "0900-000-009", paid: true,  method: "現金", note: "", status: "present" },
+    { id: "r10", code: "1010", course: "c3", name: "蔡佳穎", phone: "0900-000-010", paid: false, method: "轉帳", note: "", status: "none" },
+    { id: "r11", code: "1011", course: "c1", name: "周子晴", phone: "0900-000-011", paid: false, method: "轉帳", note: "", status: "none", wait: true }
   ]
 };
 
-const STORE_KEY = "classroom_demo_v2";
+const STORE_KEY = "classroom_demo_v3";
 const STATUS = {
   none:    { text: "未點名", cls: "s-none" },
   present: { text: "出席",   cls: "s-present" },
@@ -200,7 +203,30 @@ const money = (n) => "NT$" + Math.round(n).toLocaleString("zh-TW");
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const courseOf = (id) => data.courses.find(c => c.id === id);
 const teacherOf = (id) => data.teachers.find(t => t.id === id);
-const recordsOf = (id) => data.records.filter(r => r.course === id);
+const digits = (s) => String(s || "").replace(/\D/g, "");
+const allOf = (id) => data.records.filter(r => r.course === id);                 // 正取＋候補
+const recordsOf = (id) => data.records.filter(r => r.course === id && !r.wait);  // 正取（點名、收費、結算都只算正取）
+const waitOf = (id) => data.records.filter(r => r.course === id && r.wait);      // 候補（照報名先後）
+const capOf = (c) => Math.max(Math.floor(Number(c.cap) || 0), 0);                // 0 = 不限名額
+const seatsLeft = (c) => capOf(c) ? Math.max(capOf(c) - recordsOf(c.id).length, 0) : Infinity;
+const newCode = () => String(Math.floor(1000 + Math.random() * 9000));
+function seatText(c) {
+  const n = recordsOf(c.id).length, w = waitOf(c.id).length;
+  if (!capOf(c)) return `已報名 ${n} 人`;
+  return `已報名 ${n}／${capOf(c)} 人` + (w ? `・候補 ${w} 人` : "");
+}
+// 有空位就照順序把候補的人遞補成正取，回傳被遞補的姓名
+function promote(cid) {
+  const c = courseOf(cid), up = [];
+  if (!c) return up;
+  while (seatsLeft(c) > 0) {
+    const w = waitOf(cid)[0];
+    if (!w) break;
+    w.wait = false; up.push(w.name);
+  }
+  return up;
+}
+const upText = (up) => up.length ? `，候補的 ${up.join("、")} 已自動遞補` : "";
 const collectedOf = (c) => recordsOf(c.id).filter(r => r.paid).length * c.fee;
 
 // 計算某堂課老師應得
@@ -310,10 +336,13 @@ function slipText(t) {
 function signupText(r) {
   const c = courseOf(r.course);
   const t = teacherOf(c.teacher);
+  const codeLine = r.code ? `\n查詢碼：${r.code}（查詢或取消報名用）` : "";
+  if (r.wait) return `【範例教室】${r.name} 已排入候補（第 ${waitOf(c.id).indexOf(r) + 1} 位）\n課程：${c.name}\n時間：${c.time}\n` +
+    `這堂課目前額滿。有人取消時系統會自動遞補並通知您，遞補前不用繳費。` + codeLine;
   return `【範例教室】${r.name} 報名成功 🎉\n課程：${c.name}\n時間：${c.time}\n老師：${t ? t.name : "待定"}\n費用：${money(c.fee)}\n` +
     (r.paid ? "繳費：已收到，謝謝！" :
       r.method === "轉帳" ? `繳費：請轉帳到 ${BANK}，完成後回傳帳號後五碼。` : "繳費：上課當天現場繳交即可。") +
-    `\n要請假直接在這裡回覆「請假」就好。`;
+    `\n要請假直接在這裡回覆「請假」就好。` + codeLine;
 }
 function beforeClassText(r) {
   const c = courseOf(r.course);
@@ -331,6 +360,7 @@ function rollText() {
 // ===== 畫面：我要報名（學員／家長端） =====
 let signupCourse = null;
 let signupDone = null;   // 剛報名成功的紀錄 id 陣列
+let lookup = null;       // 查詢我的報名：{ phone, code }
 
 function renderSignup() {
   if (!data.courses.length) {
@@ -343,17 +373,29 @@ function renderSignup() {
       const c = courseOf(recs[0].course);
       $("view").innerHTML = `
         <div class="card" style="text-align:center">
-          <div style="font-size:40px">✅</div>
-          <div class="name">報名成功！</div>
-          <div class="meta">${esc(c.name)}（${esc(c.time)}）・${recs.map(r => esc(r.name)).join("、")}</div>
+          <div style="font-size:40px">${recs.every(r => r.wait) ? "🕒" : "✅"}</div>
+          <div class="name">${recs.every(r => r.wait) ? "已排入候補" : "報名成功！"}</div>
+          <div class="meta">${esc(c.name)}（${esc(c.time)}）</div>
+          <div class="meta">${recs.map(r => `${esc(r.name)}（${r.wait ? "候補第 " + (waitOf(c.id).indexOf(r) + 1) + " 位" : "正取"}）`).join("、")}</div>
+        </div>
+        <div class="card" style="text-align:center">
+          <div class="meta">您的查詢碼</div>
+          <div class="name" style="font-size:28px;letter-spacing:4px">${esc(recs[0].code || "")}</div>
+          <div class="hint">之後想查報名有沒有成功、或要取消，用「電話＋查詢碼」自己查就好，不用再問老師。</div>
         </div>
         <div class="hint" style="margin:0 2px 8px">送出的同時，報名人會在 LINE 收到這則通知：</div>
         ${phoneHTML([{ who: "bot", text: signupText(recs[0]) }])}
         <div class="actions" style="justify-content:center;margin-top:14px">
           <button class="btn" id="suAgain">再報名一筆</button>
+          <button class="btn" id="suLookup">查詢／取消報名</button>
           <button class="btn primary" id="suGoAttend">到「今日點名」看名單</button>
         </div>`;
       $("suAgain").onclick = () => { signupDone = null; render(); };
+      $("suLookup").onclick = () => {
+        lookup = { phone: recs[0].phone, code: recs[0].code || "" };
+        signupDone = null; render();
+        $("lookupCard").scrollIntoView({ block: "center" });
+      };
       $("suGoAttend").onclick = () => { signupDone = null; courseId = c.id; tab = "attend"; render(); window.scrollTo(0, 0); };
       return;
     }
@@ -362,7 +404,7 @@ function renderSignup() {
   if (!courseOf(signupCourse)) signupCourse = data.courses[0].id;
 
   $("view").innerHTML = `
-    <div class="card hint">📱 這是<b>學員／家長</b>看到的報名頁。點 LINE 選單或掃 QR Code 就能打開，不用再用 Google 表單。</div>
+    <div class="card hint">📱 這是<b>學員／家長</b>看到的報名頁。點 LINE 選單或掃 QR Code 就能打開，不用再用 Google 表單。名額滿了自動排候補，報完可以自己查詢、取消。</div>
     <div class="card" id="signupCourses">
       <b>① 選擇課程</b>
       ${data.courses.map(c => {
@@ -372,7 +414,8 @@ function renderSignup() {
           <input type="radio" name="su_course" value="${esc(c.id)}" ${c.id === signupCourse ? "checked" : ""}>
           <div style="flex:1">
             <div class="name">${esc(c.name)}</div>
-            <div class="meta">${esc(c.time)}・${esc(t ? t.name : "老師待定")}・已報名 ${recordsOf(c.id).length} 人</div>
+            <div class="meta">${esc(c.time)}・${esc(t ? t.name : "老師待定")}・${seatText(c)}</div>
+            ${capOf(c) ? (seatsLeft(c) > 0 ? `<span class="pill paid">剩 ${seatsLeft(c)} 位</span>` : `<span class="pill unpaid">額滿・可排候補</span>`) : ""}
           </div>
           <b class="blue">${money(c.fee)}</b>
         </label>`;
@@ -393,6 +436,18 @@ function renderSignup() {
       <div class="actions" style="margin-top:12px">
         <button class="btn primary" id="su_submit">送出報名</button>
       </div>
+    </div>
+    <div class="card" id="lookupCard">
+      <b>③ 查詢／取消我的報名</b>
+      <div class="hint">輸入報名時的電話和查詢碼。試玩可以用 0900-000-004、查詢碼 1004。</div>
+      <div class="form">
+        <label>聯絡電話<input id="lk_phone" type="tel" value="${esc(lookup ? lookup.phone : "")}" placeholder="0900-000-000"></label>
+        <label>查詢碼<input id="lk_code" type="text" inputmode="numeric" maxlength="4" value="${esc(lookup ? lookup.code : "")}" placeholder="4 碼數字"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn primary" id="lk_go">查詢</button>
+      </div>
+      ${lookupHTML()}
     </div>`;
 
   document.querySelectorAll("[name=su_course]").forEach(i => {
@@ -412,19 +467,73 @@ function renderSignup() {
   $("su_submit").onclick = () => {
     const names = [...document.querySelectorAll(".su_name")].map(i => i.value.trim()).filter(Boolean);
     const phone = val("su_phone");
+    const c = courseOf(signupCourse);
     if (!names.length) { toast("請至少填一位學員姓名"); return; }
     if (!phone) { toast("請填聯絡電話，才能用 LINE／電話通知您"); return; }
+    if (digits(phone).length < 8) { toast("電話好像少了幾碼，請再確認一次"); return; }
+    // 擋重複：同一張表填兩次、或同電話同姓名已經報過這堂課
+    const twice = names.find((n, i) => names.indexOf(n) !== i);
+    if (twice) { toast(`「${twice}」填了兩次，請刪掉一格`); return; }
+    const had = names.find(n => allOf(c.id).some(r => r.name === n && digits(r.phone) === digits(phone)));
+    if (had) { track("try", "擋下重複報名"); toast(`${had} 已經報過「${c.name}」，不用重複報名`); return; }
     const method = val("su_method"), note = val("su_note");
+    const code = newCode();   // 同一次送出的家人共用一組查詢碼
     signupDone = names.map(name => {
       const id = uid("r");
-      data.records.push({ id, course: signupCourse, name, phone, paid: false, method, note, status: "none" });
+      const wait = seatsLeft(c) <= 0;   // 名額滿了就排候補
+      data.records.push({ id, code, course: c.id, name, phone, paid: false, method, note, status: "none", wait });
       return id;
     });
+    const nWait = signupDone.filter(id => data.records.find(r => r.id === id).wait).length;
     lineRec = signupDone[0]; lineType = "signup";
-    track("try", `報名表送出 ${names.length} 位`);
+    track("try", `報名表送出 ${names.length} 位` + (nWait ? `（候補 ${nWait}）` : ""));
     save(); render(); window.scrollTo(0, 0);
-    toast(`已報名 ${names.length} 位`);
+    toast(nWait ? `名額已滿，${nWait} 位先排候補` : `已報名 ${names.length} 位`);
   };
+
+  // 查詢／取消我的報名
+  $("lk_go").onclick = () => {
+    const phone = val("lk_phone"), code = val("lk_code");
+    if (!phone || !code) { toast("請填電話和查詢碼"); return; }
+    lookup = { phone, code };
+    track("try", "查詢我的報名");
+    render();
+    $("lookupCard").scrollIntoView({ block: "center" });
+  };
+  document.querySelectorAll("[data-cancel]").forEach(b => {
+    b.onclick = () => {
+      const r = data.records.find(x => x.id === b.dataset.cancel);
+      const c = courseOf(r.course);
+      if (!confirm(`確定取消 ${r.name} 的「${c.name}」嗎？` + (r.paid ? "\n已繳的費用請直接聯絡教室，系統不會自動退費。" : ""))) return;
+      data.records = data.records.filter(x => x.id !== r.id);
+      const up = promote(c.id);
+      track("try", "自己取消報名");
+      save(); render();
+      $("lookupCard").scrollIntoView({ block: "center" });
+      toast(`已取消 ${r.name} 的報名` + upText(up));
+    };
+  });
+}
+
+// 查詢結果（要電話＋查詢碼都對才看得到）
+function lookupHTML() {
+  if (!lookup) return "";
+  const found = data.records.filter(r => r.code && r.code === lookup.code && digits(r.phone) === digits(lookup.phone));
+  if (!found.length) return `<div class="notice" style="margin-top:12px">查不到這組電話和查詢碼的報名紀錄，請再確認一次。（取消後的紀錄也不會顯示）</div>`;
+  return found.map(r => {
+    const c = courseOf(r.course);
+    return `
+      <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid #e5e7eb">
+        <div>
+          <div class="name">${esc(r.name)}
+            <span class="pill ${r.wait ? "gray" : "paid"}">${r.wait ? "候補第 " + (waitOf(c.id).indexOf(r) + 1) + " 位" : "正取"}</span>
+            ${r.wait ? "" : `<span class="pill ${r.paid ? "paid" : "unpaid"}">${r.paid ? "已繳" : "未繳"} ${money(c.fee)}</span>`}
+          </div>
+          <div class="meta">${esc(c.name)}（${esc(c.time)}）</div>
+        </div>
+        <button class="btn del" data-cancel="${r.id}">取消報名</button>
+      </div>`;
+  }).join("") + `<div class="hint" style="margin-top:10px">取消後，名額會自動給候補的人。已繳的費用請直接聯絡教室，系統不會自動退費。</div>`;
 }
 
 // ===== 畫面：LINE 通知預覽 =====
@@ -466,7 +575,7 @@ function renderLine() {
     else if (lineType === "signup") msgs = [{ who: "bot", text: signupText(r) }];
     else if (lineType === "before") msgs = [{ who: "bot", text: beforeClassText(r) }, { who: "me", text: "請假" }, { who: "bot", text: `收到！已幫 ${r.name} 登記請假，老師點名時會看到 👍` }];
     else msgs = r.paid ? [{ who: "bot", text: `${r.name} 已經繳費，不需要催繳 😊\n（換一位「未繳」的學員看看）` }] : [{ who: "bot", text: remindText(r) }];
-    picker = `<label>學員<select id="ln_rec">${data.records.map(x => opt(x.id, `${x.name}（${courseOf(x.course).name}・${x.paid ? "已繳" : "未繳"}）`, lineRec)).join("")}</select></label>`;
+    picker = `<label>學員<select id="ln_rec">${data.records.map(x => opt(x.id, `${x.name}（${courseOf(x.course).name}・${x.wait ? "候補" : x.paid ? "已繳" : "未繳"}）`, lineRec)).join("")}</select></label>`;
   } else if (lineType === "roll") {
     msgs = [{ who: "me", text: "點名" }, { who: "bot", text: rollText() }];
   } else {
@@ -502,7 +611,7 @@ function renderLine() {
 // ===== 6 步導覽 =====
 const TOUR = [
   { tab: "signup", get: () => $("signupCourses"), title: "學員線上報名",
-    text: "學員或家長用手機點開就能報名，一次可以幫全家報。資料直接進系統，不用再整理 Google 表單。" },
+    text: "學員或家長用手機點開就能報名，一次可以幫全家報。名額滿了自動排候補、同一人不會重複報，報完還能自己查詢和取消。" },
   { tab: "line", get: () => document.querySelector(".phone"), title: "LINE 自動通知",
     text: "報名成功、上課前一天、還沒繳費，系統自動用 LINE 通知；回覆「請假」也會自動登記。" },
   { tab: "attend", get: () => { const b = document.querySelector("[data-status]"); return b ? b.closest(".card") : $("view"); }, title: "上課一鍵點名",
@@ -587,7 +696,7 @@ function renderAttend() {
     <div class="card">
       <div class="row"><b>選擇課程／活動</b><span class="pill gray">實到 ${arrived} / ${list.length} 人</span></div>
       <select id="courseSel">${options}</select>
-      <div class="meta" style="margin-bottom:8px">授課老師：${esc(teacherOf(c.teacher).name)}</div>
+      <div class="meta" style="margin-bottom:8px">授課老師：${esc(teacherOf(c.teacher).name)}・${seatText(c)}</div>
       <div class="row">
         <span class="hint">點學員右邊的按鈕切換：未點名 → 出席 → 遲到 → 請假</span>
         <div class="actions">
@@ -635,9 +744,10 @@ function renderAttend() {
 
 // ===== 畫面：學生收費 =====
 function renderPay() {
-  const paidSum = data.records.filter(r => r.paid).reduce((s, r) => s + courseOf(r.course).fee, 0);
-  const unpaidSum = data.records.filter(r => !r.paid).reduce((s, r) => s + courseOf(r.course).fee, 0);
-  const list = data.records.filter(r =>
+  const act = data.records.filter(r => !r.wait);   // 候補還沒有名額，不算應收
+  const paidSum = act.filter(r => r.paid).reduce((s, r) => s + courseOf(r.course).fee, 0);
+  const unpaidSum = act.filter(r => !r.paid).reduce((s, r) => s + courseOf(r.course).fee, 0);
+  const list = act.filter(r =>
     payFilter === "all" ? true : payFilter === "paid" ? r.paid : !r.paid
   );
 
@@ -811,7 +921,8 @@ function renderReport() {
     due += cDue; got += cGot; arrived += cArr; owed += cOwed;
     return { c, total: list.length, arr: cArr, got: cGot, owed: cOwed };
   });
-  const rate = data.records.length ? Math.round(arrived / data.records.length * 100) : 0;
+  const actN = data.records.filter(r => !r.wait).length;
+  const rate = actN ? Math.round(arrived / actN * 100) : 0;
   const net = got - owed;
 
   let html = `
@@ -851,10 +962,10 @@ function renderReport() {
 }
 
 function exportCSV() {
-  const head = ["課程", "時間", "老師", "學員", "電話", "費用", "繳費狀態", "付款方式", "出席狀態", "備註"];
+  const head = ["課程", "時間", "老師", "學員", "電話", "費用", "名額狀態", "繳費狀態", "付款方式", "出席狀態", "備註"];
   const lines = data.records.map(r => {
     const c = courseOf(r.course);
-    return [c.name, c.time, teacherOf(c.teacher).name, r.name, r.phone, c.fee, r.paid ? "已繳" : "未繳", r.method, STATUS[r.status].text, r.note]
+    return [c.name, c.time, teacherOf(c.teacher).name, r.name, r.phone, c.fee, r.wait ? "候補" : "正取", r.paid ? "已繳" : "未繳", r.method, STATUS[r.status].text, r.note]
       .map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
   });
   const csv = "﻿" + [head.join(","), ...lines].join("\r\n");
@@ -900,6 +1011,15 @@ function renderAdmin() {
   if (cancel) cancel.onclick = () => { editing = null; render(); };
   const saveBtn = $("f_save");
   if (saveBtn) saveBtn.onclick = saveItem;
+  document.querySelectorAll("[data-seat]").forEach(b => {
+    b.onclick = () => {
+      const r = data.records.find(x => x.id === b.dataset.seat);
+      r.wait = false;
+      track("try", "後台候補轉正取");
+      save(); render();
+      toast(`${r.name} 已改為正取（要不要超收，由老闆決定）`);
+    };
+  });
 }
 
 // ---- 學員 ----
@@ -929,10 +1049,11 @@ function adminStudentHTML() {
     html += `
       <div class="card row">
         <div>
-          <div class="name">${esc(x.name)} <span class="pill ${x.paid ? "paid" : "unpaid"}">${x.paid ? "已繳" : "未繳"}</span></div>
-          <div class="meta">${esc(c ? c.name : "（課程已刪除）")}・${esc(x.phone)}</div>
+          <div class="name">${esc(x.name)} ${x.wait ? `<span class="pill gray">候補</span>` : `<span class="pill ${x.paid ? "paid" : "unpaid"}">${x.paid ? "已繳" : "未繳"}</span>`}</div>
+          <div class="meta">${esc(c ? c.name : "（課程已刪除）")}・${esc(x.phone)}${x.code ? "・查詢碼 " + esc(x.code) : ""}</div>
         </div>
         <div class="actions">
+          ${x.wait ? `<button class="btn mark" data-seat="${x.id}">轉正取</button>` : ""}
           <button class="btn" data-edit="${x.id}">修改</button>
           <button class="btn del" data-del="${x.id}">刪除</button>
         </div>
@@ -945,7 +1066,7 @@ function adminStudentHTML() {
 function adminCourseHTML() {
   if (!data.teachers.length) return `<div class="card hint">請先到「老師」新增至少一位老師，才能開課。</div>`;
   const c = editing ? courseOf(editing) : null;
-  const cur = c || { name: "", time: "", fee: "", teacher: data.teachers[0].id, sessions: 1 };
+  const cur = c || { name: "", time: "", fee: "", teacher: data.teachers[0].id, sessions: 1, cap: 0 };
   let html = `
     <div class="card">
       <b>${c ? "修改課程：" + esc(c.name) : "＋ 新增課程"}</b>
@@ -955,6 +1076,7 @@ function adminCourseHTML() {
         <label>每人費用（元）<input id="f_fee" type="number" min="0" value="${esc(cur.fee)}" placeholder="例如：600"></label>
         <label>授課老師<select id="f_teacher">${data.teachers.map(t => opt(t.id, t.name, cur.teacher)).join("")}</select></label>
         <label>堂數<input id="f_sessions" type="number" min="1" value="${esc(cur.sessions)}"></label>
+        <label class="full">名額上限（填 0＝不限；滿了自動排候補）<input id="f_cap" type="number" min="0" value="${esc(capOf(cur))}"></label>
       </div>
       <div class="actions" style="margin-top:12px">
         ${c ? `<button class="btn" id="f_cancel">取消</button>` : ""}
@@ -968,7 +1090,7 @@ function adminCourseHTML() {
       <div class="card row">
         <div>
           <div class="name">${esc(x.name)} <span class="meta">${money(x.fee)}</span></div>
-          <div class="meta">${esc(x.time)}・${esc(t ? t.name : "未指定")}・${recordsOf(x.id).length} 人報名</div>
+          <div class="meta">${esc(x.time)}・${esc(t ? t.name : "未指定")}・${seatText(x)}</div>
         </div>
         <div class="actions">
           <button class="btn" data-edit="${x.id}">修改</button>
@@ -1017,18 +1139,25 @@ function adminTeacherHTML() {
 function saveItem() {
   const name = val("f_name");
   if (!name) { toast("名稱不能空白"); return; }
+  let extra = "";
 
   if (adminTab === "student") {
     const fields = { name, phone: val("f_phone"), course: val("f_course"), method: val("f_method"), paid: val("f_paid") === "1", note: val("f_note") };
     if (editing) Object.assign(data.records.find(x => x.id === editing), fields);
-    else data.records.push({ id: uid("r"), status: "none", ...fields });
+    else {
+      const wait = seatsLeft(courseOf(fields.course)) <= 0;
+      data.records.push({ id: uid("r"), code: newCode(), status: "none", wait, ...fields });
+      if (wait) extra = "（名額已滿，先排候補；要超收可按「轉正取」）";
+    }
     courseId = fields.course;
   } else if (adminTab === "course") {
     const fee = Number(val("f_fee")), sessions = Number(val("f_sessions"));
     if (val("f_fee") === "" || isNaN(fee) || fee < 0) { toast("費用請填 0 以上的數字"); return; }
     if (isNaN(sessions) || sessions < 1) { toast("堂數至少 1 堂"); return; }
-    const fields = { name, time: val("f_time") || "時間未定", fee, teacher: val("f_teacher"), sessions };
-    if (editing) Object.assign(courseOf(editing), fields);
+    const cap = Number(val("f_cap") || 0);
+    if (isNaN(cap) || cap < 0) { toast("名額上限請填 0 以上的數字（0＝不限）"); return; }
+    const fields = { name, time: val("f_time") || "時間未定", fee, teacher: val("f_teacher"), sessions, cap: Math.floor(cap) };
+    if (editing) { Object.assign(courseOf(editing), fields); extra = upText(promote(editing)); }
     else { const id = uid("c"); data.courses.push({ id, ...fields }); courseId = id; }
   } else {
     const mode = val("f_mode"), value = Number(val("f_value"));
@@ -1038,7 +1167,7 @@ function saveItem() {
     else data.teachers.push({ id: uid("t"), settled: false, ...fields });
   }
   track("try", `後台${editing ? "修改" : "新增"}${{ student: "學員", course: "課程", teacher: "老師" }[adminTab]}`);
-  toast(editing ? `已儲存「${name}」` : `已新增「${name}」`);
+  toast((editing ? `已儲存「${name}」` : `已新增「${name}」`) + extra);
   editing = null; presetCourse = null;
   save(); render();
 }
@@ -1048,10 +1177,10 @@ function removeItem(id) {
     const r = data.records.find(x => x.id === id);
     if (!confirm(`確定刪除學員「${r.name}」嗎？`)) return;
     data.records = data.records.filter(x => x.id !== id);
-    toast(`已刪除「${r.name}」`);
+    toast(`已刪除「${r.name}」` + upText(promote(r.course)));
   } else if (adminTab === "course") {
     const c = courseOf(id);
-    const n = recordsOf(id).length;
+    const n = allOf(id).length;
     if (!confirm(`確定刪除課程「${c.name}」嗎？` + (n ? `\n這堂課的 ${n} 筆學員報名紀錄也會一起刪除。` : ""))) return;
     data.courses = data.courses.filter(x => x.id !== id);
     data.records = data.records.filter(x => x.course !== id);
@@ -1093,7 +1222,7 @@ $("resetBtn").onclick = () => {
   data = JSON.parse(JSON.stringify(SAMPLE));
   track("try", "重置範例");
   courseId = data.courses[0].id;
-  editing = null; presetCourse = null; signupDone = null; lineRec = null;
+  editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null;
   save(); render(); toast("已恢復範例資料");
 };
 
