@@ -87,6 +87,10 @@
   .ltime{font-size:10px;color:#eef2f7;align-self:flex-end;white-space:nowrap;text-align:right}
   .llink{color:#2563eb;text-decoration:underline}
   .linput{background:#fff;padding:10px 14px;color:#9ca3af;font-size:13px;border-top:1px solid #d1d5db}
+  .lockbar{display:none;background:#fff;border:2px solid var(--main);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+  .lockbar a{color:var(--main);font-weight:700}
+  body.locked .tabs,body.locked #view,body.locked .hbtns{pointer-events:none}
+  body.locked #view{opacity:.7}
   #tourBlock{display:none;position:fixed;inset:0;z-index:90}
   #tourHole{display:none;position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(17,24,39,.6);outline:3px solid #fbbf24;pointer-events:none;transition:all .25s}
   #tourTip{display:none;position:fixed;z-index:92;left:12px;right:12px;max-width:440px;margin:0 auto;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
@@ -121,7 +125,9 @@
 </header>
 
 <main class="wrap">
-  <div class="notice">⚠️ 以下課程、學員、老師、金額都是<b>範例假資料</b>，正式版會照教室實際的課程、收費與老師拆帳方式調整。</div>
+  <div class="lockbar" id="lockBar">🔒 <b>這是試玩展示頁，目前只能看、不能操作。</b><br>到 Threads 留言「點名」，我會私訊你專屬的試玩連結 👉 <a href="https://www.threads.net/@rick.dad" target="_blank" rel="noopener">@rick.dad</a></div>
+  <div class="notice">⚠️ 以下課程、學員、老師、金額都是<b>範例假資料</b>，正式版會照教室實際的課程、收費與老師拆帳方式調整。
+    <div id="trackNote" style="display:none;margin-top:6px">🔎 試玩期間會記錄你看了哪些功能（只記代號，不記姓名電話），只用來了解你的需求。</div></div>
   <section id="view"></section>
 </main>
 
@@ -217,8 +223,11 @@ function toast(msg) {
 
 function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) {
-    return navigator.clipboard.writeText(text);
+    return navigator.clipboard.writeText(text).catch(() => copyFallback(text));
   }
+  return copyFallback(text);
+}
+function copyFallback(text) {
   const ta = document.createElement("textarea");
   ta.value = text;
   document.body.appendChild(ta);
@@ -226,6 +235,57 @@ function copyText(text) {
   try { document.execCommand("copy"); } catch (e) {}
   ta.remove();
   return Promise.resolve();
+}
+
+// ===== 專屬試玩連結與試玩紀錄 =====
+// TRACK_URL 是 Rick 的 Google Apps Script 網址；空白時不鎖、不記錄（跟以前一樣）
+const TRACK_URL = "";
+const CODE_KEY = "classroom_demo_code";
+const sid = Math.random().toString(36).slice(2, 10);
+const t0 = Date.now();
+let demoCode = null, evq = [], evCount = 0;
+
+function track(type, detail) {
+  if (!TRACK_URL || !demoCode || ++evCount > 300) return;
+  evq.push({ type, detail: detail == null ? "" : String(detail).slice(0, 80), sec: Math.round((Date.now() - t0) / 1000) });
+  if (evq.length >= 20) flushTrack();
+}
+function flushTrack() {
+  if (!TRACK_URL || !demoCode || !evq.length) return;
+  const body = JSON.stringify({ r: demoCode, sid, events: evq.splice(0) });
+  try {
+    fetch(TRACK_URL, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body }).catch(() => {});
+  } catch (e) {}
+}
+setInterval(flushTrack, 5000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { track("leave", "離開頁面"); flushTrack(); }
+});
+
+async function initAccess() {
+  if (!TRACK_URL) { maybeAutoTour(); return; }          // 還沒接上：照常開放
+  document.body.classList.add("locked");
+  const fromLink = new URLSearchParams(location.search).get("r");
+  let code = (fromLink || "").trim().toUpperCase();
+  if (!code) { try { code = localStorage.getItem(CODE_KEY) || ""; } catch (e) {} }
+  let ok = false;
+  if (code) {
+    try {
+      const res = await fetch(TRACK_URL + "?r=" + encodeURIComponent(code));
+      ok = (await res.json()).ok === true;
+    } catch (e) { ok = true; }                          // 記錄服務連不上：先讓人用，不擋
+  }
+  if (!ok) {
+    try { localStorage.removeItem(CODE_KEY); } catch (e) {}
+    $("lockBar").style.display = "block";
+    return;
+  }
+  demoCode = code;
+  try { localStorage.setItem(CODE_KEY, code); } catch (e) {}
+  document.body.classList.remove("locked");
+  $("trackNote").style.display = "block";
+  track("open", (fromLink ? "點連結進來" : "回訪") + "｜" + (innerWidth < 600 ? "手機" : "電腦"));
+  maybeAutoTour();
 }
 
 // ===== LINE 訊息內容（點名、收費、結算、LINE 預覽共用） =====
@@ -361,6 +421,7 @@ function renderSignup() {
       return id;
     });
     lineRec = signupDone[0]; lineType = "signup";
+    track("try", `報名表送出 ${names.length} 位`);
     save(); render(); window.scrollTo(0, 0);
     toast(`已報名 ${names.length} 位`);
   };
@@ -428,10 +489,11 @@ function renderLine() {
       <button class="btn copy" id="ln_copy">複製這則訊息</button>
     </div>`;
 
-  document.querySelectorAll("[data-ltype]").forEach(b => { b.onclick = () => { lineType = b.dataset.ltype; render(); }; });
+  document.querySelectorAll("[data-ltype]").forEach(b => { b.onclick = () => { lineType = b.dataset.ltype; track("line", b.textContent); render(); }; });
   if ($("ln_rec")) $("ln_rec").onchange = (e) => { lineRec = e.target.value; render(); };
   if ($("ln_teacher")) $("ln_teacher").onchange = (e) => { lineTeacher = e.target.value; render(); };
   $("ln_copy").onclick = () => {
+    track("try", "複製 LINE 訊息");
     const text = msgs.filter(m => m.who === "bot").map(m => m.text).join("\n\n");
     copyText(text).then(() => toast("已複製，可以貼到 LINE 了"));
   };
@@ -461,6 +523,7 @@ function startTour() {
   showTourStep();
 }
 function endTour() {
+  track(tourStep === TOUR.length - 1 ? "tour_done" : "tour_skip", `第 ${tourStep + 1} 步`);
   tourStep = -1;
   $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "none";
   try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {}
@@ -468,6 +531,7 @@ function endTour() {
   toast("導覽結束，開始自己試玩吧！");
 }
 function showTourStep() {
+  track("tour", `第 ${tourStep + 1} 步`);
   const s = TOUR[tourStep];
   tab = s.tab; editing = null; signupDone = null; render();
   const el = s.get() || $("view");
@@ -555,6 +619,7 @@ function renderAttend() {
     render(); window.scrollTo(0, 0);
   };
   $("allPresent").onclick = () => {
+    track("try", "全部出席");
     recordsOf(courseId).forEach(r => { if (r.status === "none") r.status = "present"; });
     save(); render(); toast("未點名的人已全部設為出席");
   };
@@ -562,6 +627,7 @@ function renderAttend() {
     b.onclick = () => {
       const r = data.records.find(x => x.id === b.dataset.status);
       r.status = NEXT[r.status];
+      track("try", "點名");
       save(); render();
     };
   });
@@ -617,6 +683,7 @@ function renderPay() {
       const r = data.records.find(x => x.id === b.dataset.toggle);
       if (r.paid && !confirm(`確定把 ${r.name} 改回「未繳費」嗎？`)) return;
       r.paid = !r.paid;
+      track("try", "標記繳費");
       save(); render();
       toast(r.paid ? `${r.name} 已標記為已繳` : `${r.name} 已改回未繳`);
     };
@@ -624,7 +691,7 @@ function renderPay() {
   document.querySelectorAll("[data-remind]").forEach(b => {
     b.onclick = () => {
       const r = data.records.find(x => x.id === b.dataset.remind);
-      copyText(remindText(r)).then(() => toast("催繳訊息已複製，可直接貼到 LINE"));
+      track("try", "複製催繳"), copyText(remindText(r)).then(() => toast("催繳訊息已複製，可直接貼到 LINE"));
     };
   });
 }
@@ -696,6 +763,7 @@ function renderTeacher() {
       const t = teacherOf(s.dataset.mode);
       t.mode = s.value;
       t.value = t.mode === "pct" ? 60 : 1500;
+      track("try", "改拆帳方式");
       save(); render();
       toast(`${t.name} 改為「${ruleText(t)}」`);
     };
@@ -709,6 +777,7 @@ function renderTeacher() {
         render(); return;
       }
       t.value = v;
+      track("try", "改拆帳金額");
       save(); render();
     };
   });
@@ -717,6 +786,7 @@ function renderTeacher() {
       const t = teacherOf(b.dataset.settle);
       if (t.settled && !confirm(`確定把 ${t.name} 改回「未付款」嗎？`)) return;
       t.settled = !t.settled;
+      track("try", "標記付老師");
       save(); render();
       toast(t.settled ? `${t.name} 已標記為已付款` : `${t.name} 已改回未付款`);
     };
@@ -724,7 +794,7 @@ function renderTeacher() {
   document.querySelectorAll("[data-slip]").forEach(b => {
     b.onclick = () => {
       const t = teacherOf(b.dataset.slip);
-      copyText(slipText(t)).then(() => toast("結算單已複製，可直接貼到 LINE"));
+      track("try", "複製結算單"), copyText(slipText(t)).then(() => toast("結算單已複製，可直接貼到 LINE"));
     };
   });
 }
@@ -775,7 +845,9 @@ function renderReport() {
       <div style="margin-top:8px"><a class="btn dark" style="display:inline-block;text-decoration:none" href="${SHEET_URL}" target="_blank" rel="noopener">📊 看範例試算表長什麼樣子</a></div></div>`;
   $("view").innerHTML = html;
 
-  $("csvBtn").onclick = exportCSV;
+  $("csvBtn").onclick = () => { track("try", "匯出 CSV"); exportCSV(); };
+  const sheetLink = document.querySelector('a[href*="pubhtml"]');
+  if (sheetLink) sheetLink.onclick = () => track("sheet", "看範例試算表");
 }
 
 function exportCSV() {
@@ -965,6 +1037,7 @@ function saveItem() {
     if (editing) Object.assign(teacherOf(editing), fields);
     else data.teachers.push({ id: uid("t"), settled: false, ...fields });
   }
+  track("try", `後台${editing ? "修改" : "新增"}${{ student: "學員", course: "課程", teacher: "老師" }[adminTab]}`);
   toast(editing ? `已儲存「${name}」` : `已新增「${name}」`);
   editing = null; presetCourse = null;
   save(); render();
@@ -993,6 +1066,7 @@ function removeItem(id) {
     toast(`已刪除「${t.name}」`);
   }
   if (editing === id) editing = null;
+  track("try", `後台刪除${{ student: "學員", course: "課程", teacher: "老師" }[adminTab]}`);
   save(); render();
 }
 
@@ -1012,11 +1086,12 @@ function render() {
 }
 
 document.querySelectorAll(".tab").forEach(t => {
-  t.onclick = () => { tab = t.dataset.tab; editing = null; presetCourse = null; signupDone = null; render(); };
+  t.onclick = () => { tab = t.dataset.tab; track("tab", t.textContent); editing = null; presetCourse = null; signupDone = null; render(); };
 });
 $("resetBtn").onclick = () => {
   if (!confirm("要把所有資料恢復成範例嗎？")) return;
   data = JSON.parse(JSON.stringify(SAMPLE));
+  track("try", "重置範例");
   courseId = data.courses[0].id;
   editing = null; presetCourse = null; signupDone = null; lineRec = null;
   save(); render(); toast("已恢復範例資料");
@@ -1032,9 +1107,12 @@ if (TABS.includes(hashTab)) tab = hashTab;
 render();
 
 // 第一次來的人自動播放 6 步導覽（從 LINE 連結直接進點名頁的不播）
-let tourSeen = false;
-try { tourSeen = !!localStorage.getItem(TOUR_KEY); } catch (e) {}
-if (!tourSeen && !hashTab) setTimeout(startTour, 600);
+function maybeAutoTour() {
+  let tourSeen = false;
+  try { tourSeen = !!localStorage.getItem(TOUR_KEY); } catch (e) {}
+  if (!tourSeen && !hashTab) setTimeout(startTour, 600);
+}
+initAccess();
 </script>
 </body>
 </html>
