@@ -230,6 +230,7 @@ function copyText(text) {
 
 // ===== LINE 訊息內容（點名、收費、結算、LINE 預覽共用） =====
 const SITE_URL = location.origin + location.pathname;
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSclbTg23wJyzxN9H2t7mrpcQpN9sCR-cKXeAkhSrV3z4k4-qbBjusyXH82xGBnf8qPWr_19qzzwQhU/pubhtml";
 const BANK = "範例銀行（000）帳號 0000-1234-5678（示範用）";
 function remindText(r) {
   const c = courseOf(r.course);
@@ -449,7 +450,7 @@ const TOUR = [
   { tab: "teacher", get: () => { const b = document.querySelector("[data-slip]"); return b ? b.closest(".card") : $("view"); }, title: "老師拆帳自動算",
     text: "每位老師可以設定抽成或鐘點費，月底自動算好，結算單一鍵複製傳給老師。" },
   { tab: "report", get: () => document.querySelector("#view .grid"), title: "月報表一頁看完",
-    text: "收多少、付老師多少、教室留下多少，一頁看完，還能匯出 CSV。想改課程或學員，到「後台管理」就能新增、修改、刪除。" }
+    text: "收多少、付老師多少、教室留下多少，一頁看完。資料就存在教室自己的 Google 試算表，最下面可以打開範例看看。想改課程或學員，到「後台管理」就能新增、修改、刪除。" }
 ];
 const TOUR_KEY = "classroom_demo_tour_seen";
 let tourStep = -1;
@@ -770,7 +771,8 @@ function renderReport() {
       </table>
     </div>
     ${net < 0 ? `<div class="notice">⚠️ 目前應付老師的錢比實收學費還多，通常是有學費還沒收齊，或鐘點費設定偏高。</div>` : ""}
-    <div class="notice">💡 正式版的資料會存在教室自己的 Google 試算表裡，不用付主機月費。萬一當天網路出問題，也可以直接打開試算表手動點名和對帳。</div>`;
+    <div class="notice">💡 正式版的資料會存在教室自己的 Google 試算表裡，不用付主機月費。萬一當天網路出問題，也可以直接打開試算表手動點名和對帳。
+      <div style="margin-top:8px"><a class="btn dark" style="display:inline-block;text-decoration:none" href="${SHEET_URL}" target="_blank" rel="noopener">📊 看範例試算表長什麼樣子</a></div></div>`;
   $("view").innerHTML = html;
 
   $("csvBtn").onclick = exportCSV;
