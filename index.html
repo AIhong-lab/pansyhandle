@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>範例教室｜點名收帳系統 Demo</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <style>
   :root{
     --main:#4f46e5; --main-dark:#3730a3; --main-soft:#eef2ff;
@@ -91,6 +93,12 @@
   .lockbar a{color:var(--main);font-weight:700}
   body.locked .tabs,body.locked #view,body.locked .hbtns{pointer-events:none}
   body.locked #view{opacity:.7}
+  .photobox{display:none;position:fixed;inset:0;z-index:95;background:rgba(17,24,39,.88);align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:16px}
+  .photobox.show{display:flex}
+  .photobox img{max-width:100%;max-height:78vh;border-radius:10px;background:#fff}
+  .photobox .cap{color:#fff;font-size:14px;text-align:center}
+  .thumbbtn{padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;line-height:0}
+  .thumbbtn img{width:64px;height:64px;object-fit:cover;border-radius:8px}
   #tourBlock{display:none;position:fixed;inset:0;z-index:90}
   #tourHole{display:none;position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(17,24,39,.6);outline:3px solid #fbbf24;pointer-events:none;transition:all .25s}
   #tourTip{display:none;position:fixed;z-index:92;left:12px;right:12px;max-width:440px;margin:0 auto;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
@@ -136,6 +144,7 @@
 <div id="tourBlock"></div>
 <div id="tourHole"></div>
 <div id="tourTip"></div>
+<div class="photobox" id="photoBox"><img id="photoImg" alt="打卡照片"><div class="cap" id="photoCap"></div><button class="btn" id="photoClose" type="button">關閉</button></div>
 
 <script>
 // ===== 範例資料（全部為虛構） =====
@@ -325,30 +334,50 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") { track("leave", "離開頁面"); flushTrack(); }
 });
 
-async function initAccess() {
-  if (!TRACK_URL) { maybeAutoTour(); return; }          // 還沒接上：照常開放
+// 問 Apps Script 這個代號有沒有效：true／false；連不上或超過 4 秒回 null（不擋人）
+async function checkCode(code) {
+  const ctrl = window.AbortController ? new AbortController() : null;
+  const timer = setTimeout(() => ctrl && ctrl.abort(), 4000);
+  try {
+    const res = await fetch(TRACK_URL + "?r=" + encodeURIComponent(code), ctrl ? { signal: ctrl.signal } : {});
+    return (await res.json()).ok === true;
+  } catch (e) { return null; }
+  finally { clearTimeout(timer); }
+}
+function lockDemo() {
+  demoCode = null;
+  try { localStorage.removeItem(CODE_KEY); } catch (e) {}
   document.body.classList.add("locked");
-  const fromLink = new URLSearchParams(location.search).get("r");
-  let code = (fromLink || "").trim().toUpperCase();
-  if (!code) { try { code = localStorage.getItem(CODE_KEY) || ""; } catch (e) {} }
-  let ok = false;
-  if (code) {
-    try {
-      const res = await fetch(TRACK_URL + "?r=" + encodeURIComponent(code));
-      ok = (await res.json()).ok === true;
-    } catch (e) { ok = true; }                          // 記錄服務連不上：先讓人用，不擋
-  }
-  if (!ok) {
-    try { localStorage.removeItem(CODE_KEY); } catch (e) {}
-    $("lockBar").style.display = "block";
-    return;
-  }
+  $("trackNote").style.display = "none";
+  $("lockBar").style.display = "block";
+}
+function unlockDemo(code, how) {
   demoCode = code;
   try { localStorage.setItem(CODE_KEY, code); } catch (e) {}
   document.body.classList.remove("locked");
+  $("lockBar").style.display = "none";
   $("trackNote").style.display = "block";
-  track("open", (fromLink ? "點連結進來" : "回訪") + "｜" + (innerWidth < 600 ? "手機" : "電腦"));
+  track("open", how + "｜" + (innerWidth < 600 ? "手機" : "電腦"));
   maybeAutoTour();
+}
+async function initAccess() {
+  if (!TRACK_URL) { maybeAutoTour(); return; }          // 還沒接上：照常開放
+  const fromLink = new URLSearchParams(location.search).get("r");
+  let code = (fromLink || "").trim().toUpperCase(), saved = "";
+  try { saved = localStorage.getItem(CODE_KEY) || ""; } catch (e) {}
+  if (!code) code = saved;
+  if (!code) { lockDemo(); return; }
+  // 這支手機之前驗證過的代號：馬上打開，背景再確認一次（不用等 Apps Script）
+  if (code === saved) {
+    unlockDemo(code, fromLink ? "點連結進來" : "回訪");
+    if (await checkCode(code) === false) lockDemo();
+    return;
+  }
+  // 第一次用這個代號：先鎖住，等確認
+  document.body.classList.add("locked");
+  const ok = await checkCode(code);
+  if (ok === false) lockDemo();
+  else unlockDemo(code, "點連結進來");                  // true，或連不上（不擋人）
 }
 
 // ===== LINE 訊息內容（點名、收費、結算、LINE 預覽共用） =====
@@ -651,7 +680,88 @@ function renderLine() {
 let visitView = "teacher";   // teacher 老師視角 / boss 老闆視角
 let visitStaff = null;       // 目前示範的老師（正式版登入後自動帶出）
 let visitEdit = null;        // 正在修改回報的「場次|老師」
-const visitPhotos = {};      // 示範照片只放在這個畫面的記憶體，不存檔、不上傳
+// 打卡照片：在手機上先縮小（長邊 1280、縮圖 240），存在這支手機的瀏覽器裡（IndexedDB），
+// 重新整理也看得到；不上傳。正式版會存進教室自己的雲端硬碟。
+const visitPhotos = {};      // 已載入的照片："場次|老師" → { thumb, full }（網址），null＝沒有照片
+const photoBusy = {};        // 正在處理或讀取的照片
+const PHOTO_DB = "classroom_demo_photos", PHOTO_MAX = 1280, THUMB_MAX = 240, PHOTO_Q = 0.72;
+let photoDbP = null;
+function photoDb() {
+  if (!photoDbP) photoDbP = new Promise((res, rej) => {
+    try {
+      const rq = indexedDB.open(PHOTO_DB, 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore("p");
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    } catch (e) { rej(e); }
+  });
+  return photoDbP;
+}
+async function photoPut(key, val) {
+  try {
+    const db = await photoDb();
+    await new Promise((res, rej) => { const tx = db.transaction("p", "readwrite"); tx.objectStore("p").put(val, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  } catch (e) {}
+}
+async function photoGet(key) {
+  try {
+    const db = await photoDb();
+    return await new Promise(res => { const rq = db.transaction("p").objectStore("p").get(key); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); });
+  } catch (e) { return null; }
+}
+async function photoClearAll() {
+  Object.keys(visitPhotos).forEach(k => { const v = visitPhotos[k]; if (v) { URL.revokeObjectURL(v.thumb); URL.revokeObjectURL(v.full); } delete visitPhotos[k]; });
+  try { const db = await photoDb(); db.transaction("p", "readwrite").objectStore("p").clear(); } catch (e) {}
+}
+async function loadImage(file) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e) {} }
+  return await new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(u); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error("讀不到照片")); };
+    img.src = u;
+  });
+}
+function scaleTo(src, max) {
+  const w = src.width, h = src.height, k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(b => res(b), "image/jpeg", PHOTO_Q));
+}
+async function shrinkPhoto(file) {
+  const src = await loadImage(file);
+  const full = await scaleTo(src, PHOTO_MAX), thumb = await scaleTo(src, THUMB_MAX);
+  if (src.close) src.close();
+  if (!full || !thumb) throw new Error("壓縮失敗");
+  return { full, thumb };
+}
+function setPhoto(key, rec) {
+  const old = visitPhotos[key];
+  if (old) { URL.revokeObjectURL(old.thumb); URL.revokeObjectURL(old.full); }
+  visitPhotos[key] = rec ? { thumb: URL.createObjectURL(rec.thumb), full: URL.createObjectURL(rec.full) } : null;
+}
+// 畫面需要某張照片時才去讀（讀完再重畫一次）
+function wantPhoto(key) {
+  if (key in visitPhotos || photoBusy[key]) return;
+  photoBusy[key] = "load";
+  photoGet(key).then(rec => { delete photoBusy[key]; setPhoto(key, rec); if (tab === "checkin") render(); });
+}
+function photoThumbHTML(key, size) {
+  wantPhoto(key);
+  const p = visitPhotos[key], st = `width:${size}px;height:${size}px`;
+  if (!p) return `<span class="pill gray">📷 ${photoBusy[key] === "shrink" ? "照片處理中…" : "已拍照"}</span>`;
+  return `<button class="thumbbtn" type="button" data-photo="${esc(key)}"><img src="${p.thumb}" alt="打卡照片" style="${st}"></button>`;
+}
+function openPhoto(key) {
+  const p = visitPhotos[key];
+  if (!p) return;
+  const [sid, st] = key.split("|"), s = vSession(sid);
+  $("photoImg").src = p.full;
+  $("photoCap").textContent = `${vStaff(st).name}・${s.slot}・${vVenue(s.venue).name}・打卡 ${(vLog(sid, st) || {}).inAt || ""}`;
+  $("photoBox").classList.add("show");
+  track("try", "看打卡照片");
+}
 const vStaff = (id) => data.visit.staff.find(s => s.id === id);
 const vVenue = (id) => data.visit.venues.find(v => v.id === id);
 const vSession = (id) => data.visit.sessions.find(s => s.id === id);
@@ -681,7 +791,19 @@ function vCheckin(sid, st, file) {
   let log = vLog(sid, st);
   if (!log) { log = { session: sid, staff: st }; data.visit.logs.push(log); }
   log.inAt = nowHM(); log.photo = true;
-  if (file) visitPhotos[vKey(sid, st)] = URL.createObjectURL(file);
+  const key = vKey(sid, st);
+  if (file) {
+    photoBusy[key] = "shrink";
+    setPhoto(key, null);
+    const tmp = URL.createObjectURL(file);               // 先用原圖馬上顯示，壓縮好再換掉
+    visitPhotos[key] = { thumb: tmp, full: tmp };
+    shrinkPhoto(file)
+      .then(rec => { setPhoto(key, rec); return photoPut(key, rec); })
+      .catch(() => { visitPhotos[key] = null; toast("照片讀不到，但打卡已經記下了"); })
+      .finally(() => { delete photoBusy[key]; if (tab === "checkin") render(); });
+  } else {
+    setPhoto(key, null);
+  }
   track("try", "老師打卡拍照");
   save(); render(); toast(`已打卡 ${log.inAt}`);
 }
@@ -740,6 +862,7 @@ function renderCheckin() {
     track("try", "複製未回報提醒");
     copyText(vNudgeText(d)).then(() => toast("已複製提醒，可以貼到 LINE 了"));
   });
+  document.querySelectorAll("[data-photo]").forEach(b => b.onclick = () => openPhoto(b.dataset.photo));
 }
 
 // 老師手機看到的樣子
@@ -756,9 +879,7 @@ function vTeacherHTML() {
           <input type="file" accept="image/*" capture="environment" data-shot="${esc(s.id)}" hidden></label>
         <button class="btn" data-fake="${esc(s.id)}" style="width:100%;margin-top:6px">沒有相機？用示意照片打卡</button>`;
     } else {
-      const shot = visitPhotos[key]
-        ? `<img src="${visitPhotos[key]}" alt="打卡照片" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`
-        : `<span class="pill gray">📷 已拍照</span>`;
+      const shot = log.photo ? photoThumbHTML(key, 64) : "";
       const stamp = `<div class="row" style="margin-top:10px"><span class="green"><b>✅ 已打卡 ${esc(log.inAt)}</b></span>${shot}</div>`;
       if (log.done && visitEdit !== key) {
         body = stamp + `
@@ -825,7 +946,7 @@ function vTeacherHTML() {
       <div class="total"><span>行政</span><b>${m.admin} 小時</b></div>
       <div class="hint" style="margin-top:6px">老師自己隨時看得到，月底前就能先核對，不用等薪資出來才發現少算。</div>
     </div>
-    <div class="hint" style="margin:0 2px">Demo 拍的照片只留在你這支手機的畫面上，不會上傳。正式版會存進教室自己的雲端硬碟。</div>`;
+    <div class="hint" style="margin:0 2px">Demo 拍的照片會先在手機上縮小，只存在你這支手機的瀏覽器裡，不會上傳。正式版會存進教室自己的雲端硬碟。</div>`;
 }
 
 // 老闆後台看到的樣子
@@ -851,6 +972,7 @@ function vBossHTML() {
             <div class="name">${esc(vStaff(d.m.id).name)}　<span class="pill gray">${esc(d.m.role)}</span></div>
             <div class="meta">${esc(d.s.slot)}・${esc(vVenue(d.s.venue).name)}</div>
             <span class="pill ${d.log && d.log.inAt ? "gray" : "unpaid"}">${d.log && d.log.inAt ? `已打卡 ${esc(d.log.inAt)}・未回報` : "未打卡"}</span>
+            ${d.log && d.log.inAt ? `<div style="margin-top:6px">${photoThumbHTML(vKey(d.s.id, d.m.id), 48)}</div>` : ""}
           </div>
           <button class="btn copy" data-nudge="${esc(vKey(d.s.id, d.m.id))}">複製提醒</button>
         </div>`).join("") : `<div class="meta" style="margin-top:8px">今天全部回報完成 🎉</div>`}
@@ -863,7 +985,7 @@ function vBossHTML() {
         ${done.map(d => `
         <tr>
           <td>${esc(vStaff(d.m.id).name)}（${esc(d.m.role)}）<br><span class="hint">${esc(d.s.slot)}・${esc(vVenue(d.s.venue).name)}</span></td>
-          <td>${esc(d.log.inAt)} 📷</td>
+          <td>${esc(d.log.inAt)}<div style="margin-top:4px">${photoThumbHTML(vKey(d.s.id, d.m.id), 40)}</div></td>
           <td>${d.m.role === "主教" ? `${d.log.actual}／${d.s.expect}` : "—"}</td>
         </tr>`).join("")}
       </table>` : `<div class="meta" style="margin-top:8px">還沒有人回報。</div>`}
@@ -1501,11 +1623,12 @@ $("resetBtn").onclick = () => {
   track("try", "重置範例");
   courseId = data.courses[0].id;
   editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null; visitEdit = null;
-  Object.keys(visitPhotos).forEach(k => { URL.revokeObjectURL(visitPhotos[k]); delete visitPhotos[k]; });
+  photoClearAll();
   save(); render(); toast("已恢復範例資料");
 };
 
 $("tourBtn").onclick = startTour;
+$("photoClose").onclick = $("photoBox").onclick = (e) => { if (e.target.id !== "photoImg") { $("photoBox").classList.remove("show"); $("photoImg").removeAttribute("src"); } };
 
 // 網址後面加 #attend、#pay… 可以直接打開那一頁（LINE 傳「點名」的連結就是用這個）
 const TABS = ["signup", "line", "attend", "checkin", "pay", "teacher", "report", "admin"];
