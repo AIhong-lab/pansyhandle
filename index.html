@@ -345,9 +345,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // 問 Apps Script 這個代號有沒有效：true／false；連不上或超過 4 秒回 null（不擋人）
-async function checkCode(code) {
+async function checkCode(code, ms) {
   const ctrl = window.AbortController ? new AbortController() : null;
-  const timer = setTimeout(() => ctrl && ctrl.abort(), 4000);
+  const timer = setTimeout(() => ctrl && ctrl.abort(), ms || 4000);
   try {
     const res = await fetch(TRACK_URL + "?r=" + encodeURIComponent(code), ctrl ? { signal: ctrl.signal } : {});
     return (await res.json()).ok === true;
@@ -371,10 +371,12 @@ async function loginDemo() {
   const code = $("loginCode").value.trim().toUpperCase();
   if (!code) { $("loginMsg").textContent = "請輸入試玩帳號"; return; }
   $("loginBtn").disabled = true; $("loginMsg").textContent = "確認中…";
-  const ok = await checkCode(code);
+  // 自己按登入的人願意等：最多等 15 秒，沒回應自動再試一次，不用使用者重按
+  let ok = await checkCode(code, 15000);
+  if (ok === null) { $("loginMsg").textContent = "連線比較慢，再試一次中…"; ok = await checkCode(code, 15000); }
   $("loginBtn").disabled = false;
   if (ok === true) { $("loginMsg").textContent = ""; $("loginCode").value = ""; unlockDemo(code, "輸入帳號"); toast("登入成功，可以開始試玩了"); }
-  else $("loginMsg").textContent = ok === false ? "帳號不對，請再確認一次（注意中間的 - ）" : "連線有點慢，請再按一次";
+  else $("loginMsg").textContent = ok === false ? "帳號不對，請再確認一次（注意中間的 - ）" : "現在連不上，請稍後再按一次";
 }
 function unlockDemo(code, how) {
   demoCode = code;
@@ -1047,8 +1049,8 @@ function startTour() {
   $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "block";
   showTourStep();
 }
-function endTour() {
-  track(tourStep === TOUR.length - 1 ? "tour_done" : "tour_skip", `第 ${tourStep + 1} 步`);
+function endTour(skipped) {                             // 按「略過」或點暗色區域關掉＝略過；按最後一步的按鈕＝看完
+  track(!skipped && tourStep === TOUR.length - 1 ? "tour_done" : "tour_skip", `第 ${tourStep + 1} 步`);
   tourStep = -1;
   $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "none";
   try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {}
@@ -1066,7 +1068,7 @@ function showTourStep() {
     <div class="name">${s.title}</div>
     <p style="margin:6px 0 12px;font-size:14px">${s.text}</p>
     <div class="actions" style="justify-content:space-between">
-      <button class="btn" id="tourSkip">略過</button>
+      <button class="btn" id="tourSkip">✕ 略過導覽</button>
       <span class="actions">
         ${tourStep ? `<button class="btn" id="tourPrev">上一步</button>` : ""}
         <button class="btn primary" id="tourNext">${tourStep === TOUR.length - 1 ? "開始試玩" : "下一步"}</button>
@@ -1645,6 +1647,7 @@ $("resetBtn").onclick = () => {
 };
 
 $("tourBtn").onclick = startTour;
+$("tourBlock").onclick = endTour;                        // 點導覽以外的暗色區域也能關掉導覽
 $("loginBtn").onclick = loginDemo;
 $("loginCode").onkeydown = (e) => { if (e.key === "Enter") loginDemo(); };
 // 鎖住時點其他地方：提示要先輸入帳號（不然看起來像壞掉）
