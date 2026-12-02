@@ -91,6 +91,10 @@
   .linput{background:#fff;padding:10px 14px;color:#9ca3af;font-size:13px;border-top:1px solid #d1d5db}
   .lockbar{display:none;background:#fff;border:2px solid var(--main);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
   .lockbar a{color:var(--main);font-weight:700}
+  .lockbar .loginrow{display:flex;gap:8px;margin:10px 0 6px}
+  .lockbar input{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-transform:uppercase}
+  .lockbar .msg{color:var(--bad);font-size:13px;min-height:18px}
+  html{scrollbar-gutter:stable}
   body.locked .tabs,body.locked #view,body.locked .hbtns{pointer-events:none}
   body.locked #view{opacity:.7}
   .photobox{display:none;position:fixed;inset:0;z-index:95;background:rgba(17,24,39,.88);align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:16px}
@@ -134,7 +138,13 @@
 </header>
 
 <main class="wrap">
-  <div class="lockbar" id="lockBar">🔒 <b>這是試玩展示頁，目前只能看、不能操作。</b><br>到 Threads 留言「點名」，我會私訊你專屬的試玩連結 👉 <a href="https://www.threads.net/@rick.dad" target="_blank" rel="noopener">@rick.dad</a></div>
+  <div class="lockbar" id="lockBar">🔒 <b>輸入試玩帳號，就能開始操作</b>
+    <div class="loginrow">
+      <input id="loginCode" type="text" placeholder="試玩帳號，例如 A01-XXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20">
+      <button class="btn primary" id="loginBtn" type="button">開始試玩</button>
+    </div>
+    <div class="msg" id="loginMsg"></div>
+    還沒有帳號？到 Threads 留言「點名」，我私訊給你 👉 <a href="https://www.threads.net/@rick.dad" target="_blank" rel="noopener">@rick.dad</a></div>
   <div class="notice">⚠️ 以下課程、學員、老師、金額都是<b>範例假資料</b>，正式版會照教室實際的課程、收費與老師拆帳方式調整。
     <div id="trackNote" style="display:none;margin-top:6px">🔎 試玩期間會記錄你看了哪些功能（只記代號，不記姓名電話），只用來了解你的需求。</div></div>
   <section id="view"></section>
@@ -355,6 +365,16 @@ function lockDemo() {
   document.body.classList.add("locked");
   $("trackNote").style.display = "none";
   $("lockBar").style.display = "block";
+}
+// 鎖住時輸入試玩帳號登入
+async function loginDemo() {
+  const code = $("loginCode").value.trim().toUpperCase();
+  if (!code) { $("loginMsg").textContent = "請輸入試玩帳號"; return; }
+  $("loginBtn").disabled = true; $("loginMsg").textContent = "確認中…";
+  const ok = await checkCode(code);
+  $("loginBtn").disabled = false;
+  if (ok === true) { $("loginMsg").textContent = ""; $("loginCode").value = ""; unlockDemo(code, "輸入帳號"); toast("登入成功，可以開始試玩了"); }
+  else $("loginMsg").textContent = ok === false ? "帳號不對，請再確認一次（注意中間的 - ）" : "連線有點慢，請再按一次";
 }
 function unlockDemo(code, how) {
   demoCode = code;
@@ -1625,6 +1645,15 @@ $("resetBtn").onclick = () => {
 };
 
 $("tourBtn").onclick = startTour;
+$("loginBtn").onclick = loginDemo;
+$("loginCode").onkeydown = (e) => { if (e.key === "Enter") loginDemo(); };
+// 鎖住時點其他地方：提示要先輸入帳號（不然看起來像壞掉）
+document.addEventListener("click", (e) => {
+  if (!document.body.classList.contains("locked") || e.target.closest("#lockBar")) return;
+  toast("請先輸入試玩帳號");
+  $("lockBar").scrollIntoView({ block: "center", behavior: "smooth" });
+  $("loginCode").focus({ preventScroll: true });
+});
 $("photoClose").onclick = $("photoBox").onclick = (e) => { if (e.target.id !== "photoImg") { $("photoBox").classList.remove("show"); $("photoImg").removeAttribute("src"); } };
 
 // 網址後面加 #attend、#pay… 可以直接打開那一頁（LINE 傳「點名」的連結就是用這個）
