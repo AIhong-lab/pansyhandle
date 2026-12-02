@@ -75,6 +75,9 @@
   .btn.del{color:var(--bad);border-color:#fca5a5}
   .planrow{display:flex;gap:8px;margin-top:8px}
   .planrow input{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px}
+  .subtabs{display:flex;gap:6px;margin-top:10px}
+  .subtabs .btn{flex:1;padding:8px 4px}
+  .subtabs .btn.on,.filters .btn.on{background:var(--main);border-color:var(--main);color:#fff}
   .daytitle{font-weight:700;font-size:14px;color:var(--main);margin:14px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
   .hbtns{display:flex;flex-direction:column;gap:6px}
   .pick{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer}
@@ -211,10 +214,13 @@ const SAMPLE = {
       { id: "g2", day: 0, slot: "10:30–11:20", venue: "v2", type: "幼兒園彩陶",     expect: 18, staff: [{ id: "s1", role: "主教" }], todo: "記得把上週燒好的作品帶去發還" },
       { id: "g3", day: 0, slot: "14:00–14:50", venue: "v2", type: "幼兒園美術",     expect: 20, staff: [{ id: "s3", role: "主教" }, { id: "s2", role: "助教" }], todo: "" },
       { id: "g4", day: 0, slot: "16:30–17:20", venue: "v3", type: "國小安親班美術", expect: 15, staff: [{ id: "s3", role: "主教" }], todo: "" },
-      { id: "g5", day: 1, slot: "09:00–09:50", venue: "v1", type: "公托美術",       expect: 12, staff: [{ id: "s2", role: "主教" }], todo: "星星老師請假，這堂由月亮老師代" },
-      { id: "g6", day: 1, slot: "14:00–14:50", venue: "v3", type: "國小安親班美術", expect: 15, staff: [{ id: "s1", role: "主教" }, { id: "s3", role: "助教" }], todo: "" },
-      { id: "g7", day: 2, slot: "10:30–11:20", venue: "v2", type: "幼兒園彩陶",     expect: 18, staff: [{ id: "s1", role: "主教" }], todo: "" }
+      // leave: 請假（covered＝代課老師）；subFor: 幫誰代課；open: 老闆開放、還沒人報的名額；place: 自己打的地點
+      { id: "g5", day: 1, slot: "09:00–09:50", venue: "v1", type: "公托美術",       expect: 12, staff: [{ id: "s1", role: "主教", leave: { reason: "家裡有事", covered: "s2" } }, { id: "s2", role: "主教", subFor: "s1" }], todo: "" },
+      { id: "g6", day: 1, slot: "14:00–14:50", venue: "v3", type: "國小安親班美術", expect: 15, staff: [{ id: "s1", role: "主教" }, { id: "s3", role: "助教", leave: { reason: "看診" } }], todo: "" },
+      { id: "g7", day: 2, slot: "10:30–11:20", venue: "v2", type: "幼兒園彩陶",     expect: 18, staff: [{ id: "s1", role: "主教" }], open: [{ role: "助教" }], todo: "" },
+      { id: "g8", day: 2, slot: "15:00–15:50", place: "範例社區活動中心", type: "親子手作體驗", expect: 10, staff: [], open: [{ role: "主教" }], todo: "第一次去這個場地，請提早 15 分鐘到" }
     ],
+    roles: ["主教", "助教"],
     logs: [
       { session: "g1", staff: "s1", inAt: "08:52", photo: true, done: true, actual: 11, makeup: 0, topic: "葉子拓印", note: "", plan: "葉子拓印，帶拓印顏料和圖畫紙" },
       { session: "g1", staff: "s2", inAt: "08:55", photo: true, done: false, plan: "協助發材料、幫忙拍課堂照片" },
@@ -253,6 +259,7 @@ function load() {
     if (raw) {
       const d = JSON.parse(raw);
       if (!d.visit) d.visit = JSON.parse(JSON.stringify(SAMPLE.visit));   // 舊版暫存沒有老師打卡資料
+      if (!d.visit.roles) d.visit.roles = ["主教", "助教"];
       if (!d.visit.sessions.some(x => "day" in x)) {                       // 舊版暫存沒有排班：補上範例的後幾天
         d.visit.sessions.forEach(x => { x.day = 0; if (!("todo" in x)) x.todo = ""; });
         SAMPLE.visit.sessions.filter(x => x.day > 0 && !d.visit.sessions.some(y => y.id === x.id))
@@ -713,6 +720,8 @@ function renderLine() {
 let visitView = "teacher";   // teacher 老師視角 / boss 老闆視角
 let visitStaff = null;       // 目前示範的老師（正式版登入後自動帶出）
 let visitEdit = null;        // 正在修改回報的「場次|老師」
+let visitLeave = null;       // 正在填請假原因的場次
+const visitSub = { teacher: "today", boss: "today" };   // 每個角色裡的小分頁
 // 打卡照片：在手機上先縮小（長邊 1280、縮圖 240），存在這支手機的瀏覽器裡（IndexedDB），
 // 重新整理也看得到；不上傳。正式版會存進教室自己的雲端硬碟。
 const visitPhotos = {};      // 已載入的照片："場次|老師" → { thumb, full }（網址），null＝沒有照片
@@ -791,12 +800,15 @@ function openPhoto(key) {
   if (!p) return;
   const [sid, st] = key.split("|"), s = vSession(sid);
   $("photoImg").src = p.full;
-  $("photoCap").textContent = `${vStaff(st).name}・${s.slot}・${vVenue(s.venue).name}・打卡 ${(vLog(sid, st) || {}).inAt || ""}`;
+  $("photoCap").textContent = `${vStaff(st).name}・${s.slot}・${vPlace(s)}・打卡 ${(vLog(sid, st) || {}).inAt || ""}`;
   $("photoBox").classList.add("show");
   track("try", "看打卡照片");
 }
 const vStaff = (id) => data.visit.staff.find(s => s.id === id);
 const vVenue = (id) => data.visit.venues.find(v => v.id === id);
+// 上課地點：固定名單裡的園所，或排班時自己打的地點
+const vPlace = (s) => s.place || (vVenue(s.venue) || {}).name || "（未填地點）";
+const LEAD_ROLE = "主教";    // 這個角色負責填實到人數；其他角色只要打卡
 const vSession = (id) => data.visit.sessions.find(s => s.id === id);
 const vLog = (sid, st) => data.visit.logs.find(l => l.session === sid && l.staff === st);
 const vKey = (sid, st) => sid + "|" + st;
@@ -810,7 +822,7 @@ function vDuties(day) {
   const out = [];
   data.visit.sessions.forEach(s => {
     if (day !== "all" && (s.day || 0) !== (day || 0)) return;
-    s.staff.forEach(m => out.push({ s, m, log: vLog(s.id, m.id) }));
+    s.staff.forEach(m => { if (!m.leave) out.push({ s, m, log: vLog(s.id, m.id) }); });
   });
   return out.sort((a, b) => (a.s.day || 0) - (b.s.day || 0) || a.s.slot.localeCompare(b.s.slot));
 }
@@ -836,8 +848,8 @@ const planLine = (d) => d.log && d.log.plan
 // 某位老師這個月的累計：主教時段、助教時段、行政時數（今天已回報的才算進去）
 function vMonth(st) {
   const b = data.visit.base[st] || { lead: 0, assist: 0, admin: 0 };
-  const r = { lead: b.lead, assist: b.assist, admin: b.admin };
-  vDuties().forEach(d => { if (d.m.id === st && d.log && d.log.done) r[d.m.role === "主教" ? "lead" : "assist"]++; });
+  const r = { byRole: { "主教": b.lead || 0, "助教": b.assist || 0 }, admin: b.admin || 0 };
+  vDuties().forEach(d => { if (d.m.id === st && d.log && d.log.done) r.byRole[d.m.role] = (r.byRole[d.m.role] || 0) + 1; });
   const d = new Date(), ym = d.getFullYear() + "-" + (d.getMonth() + 1);
   data.visit.admin.forEach(a => { if (a.staff === st && (!a.ym || a.ym === ym)) r.admin += Number(a.hours) || 0; });
   r.admin = Math.round(r.admin * 100) / 100;
@@ -856,7 +868,13 @@ function vCheckin(sid, st, file) {
     shrinkPhoto(file)
       .then(rec => { setPhoto(key, rec); return photoPut(key, rec); })
       .catch(() => { visitPhotos[key] = null; toast("照片讀不到，但打卡已經記下了"); })
-      .finally(() => { delete photoBusy[key]; if (tab === "checkin") render(); });
+      .finally(() => {
+        delete photoBusy[key];
+        // 壓縮好只換掉那張小圖，不整頁重畫，才不會清掉老師正在填的回報
+        const img = document.querySelector(`[data-photo="${key}"] img`);
+        if (img && visitPhotos[key]) img.src = visitPhotos[key].thumb;
+        else if (tab === "checkin") render();
+      });
   } else {
     setPhoto(key, null);
   }
@@ -864,7 +882,7 @@ function vCheckin(sid, st, file) {
   save(); render(); toast(`已打卡 ${log.inAt}`);
 }
 function vNudgeText(d) {
-  return `${vStaff(d.m.id).name} 您好，今天 ${d.s.slot}「${vVenue(d.s.venue).name}」的課` +
+  return `${vStaff(d.m.id).name} 您好，今天 ${d.s.slot}「${vPlace(d.s)}」的課` +
     (d.log && d.log.inAt ? "已打卡，但還沒填課後回報" : "還沒打卡，也還沒回報") +
     `，麻煩打開打卡頁補上，謝謝！\n${siteLink("checkin")}`;
 }
@@ -873,24 +891,61 @@ function renderCheckin() {
   const v = data.visit;
   if (!vStaff(visitStaff)) visitStaff = v.staff[0].id;
   const head = `
-    <div class="card hint">📱 這一頁用來取代「下課後填表單」。老師是到外面的園所上課：<b>到了按打卡拍照，下課在同一堂補上人數</b>。老闆先在後台排好班，園所、課程、身分、時段都自動帶出來，老師只要填這一堂要做什麼。</div>
-    <div class="card row">
-      <b>現在看的是</b>
-      <div class="filters">
-        <button class="btn ${visitView === "teacher" ? "on" : ""}" data-vview="teacher">老師手機</button>
-        <button class="btn ${visitView === "boss" ? "on" : ""}" data-vview="boss">老闆後台</button>
+    <div class="card hint">📱 這一頁用來取代「下課後填表單」。老師是到外面的園所上課：<b>到了按打卡拍照，下課在同一堂補上人數</b>。上面先選角色，老師和老闆各看各的畫面。</div>
+    <div class="card">
+      <div class="row">
+        <b>我的角色</b>
+        <div class="filters">
+          <button class="btn ${visitView === "teacher" ? "on" : ""}" data-vview="teacher">老師</button>
+          <button class="btn ${visitView === "boss" ? "on" : ""}" data-vview="boss">老闆</button>
+        </div>
+      </div>
+      <div class="subtabs">
+        ${(visitView === "teacher" ? [["today", "今天"], ["shifts", "班表"], ["mine", "我的紀錄"]] : [["today", "今天"], ["sched", "排班"], ["sum", "彙總與設定"]])
+          .map(([k, n]) => `<button class="btn ${visitSub[visitView] === k ? "on" : ""}" data-vsub="${k}">${n}</button>`).join("")}
       </div>
     </div>`;
   $("view").innerHTML = head + (visitView === "teacher" ? vTeacherHTML() : vBossHTML());
 
-  document.querySelectorAll("[data-vview]").forEach(b => b.onclick = () => { visitView = b.dataset.vview; visitEdit = null; track("tab", "老師打卡：" + b.textContent); render(); });
-  if ($("vWho")) $("vWho").onchange = (e) => { visitStaff = e.target.value; visitEdit = null; render(); };
+  document.querySelectorAll("[data-vview]").forEach(b => b.onclick = () => { visitView = b.dataset.vview; visitEdit = visitLeave = null; track("tab", "老師打卡：" + b.textContent); render(); });
+  document.querySelectorAll("[data-vsub]").forEach(b => b.onclick = () => { visitSub[visitView] = b.dataset.vsub; visitEdit = visitLeave = null; track("tab", `老師打卡：${visitView === "teacher" ? "老師" : "老闆"}－${b.textContent}`); render(); });
+  document.querySelectorAll("[data-leave]").forEach(b => b.onclick = () => { visitLeave = b.dataset.leave; render(); const i = $("v_leave_" + visitLeave); if (i) i.focus(); });
+  document.querySelectorAll("[data-leavecancel]").forEach(b => b.onclick = () => { visitLeave = null; render(); });
+  document.querySelectorAll("[data-leaveok]").forEach(b => b.onclick = () => vLeave(b.dataset.leaveok, $("v_leave_" + b.dataset.leaveok).value.trim()));
+  document.querySelectorAll("[data-unleave]").forEach(b => b.onclick = () => {
+    const m = vSession(b.dataset.unleave).staff.find(x => x.id === visitStaff && x.leave && !x.leave.covered);
+    if (m) { delete m.leave; save(); render(); toast("已取消請假"); }
+  });
+  document.querySelectorAll("[data-take]").forEach(b => b.onclick = () => vTake(...b.dataset.take.split("|")));
+  if ($("ss_add")) $("ss_add").onclick = vSelfAdd;
+  document.querySelectorAll("[data-assign]").forEach(b => b.onclick = () => {
+    const [sid, off] = b.dataset.assign.split("|"), to = $(`as_${sid}_${off}`).value, s = vSession(sid);
+    const m = s.staff.find(x => x.id === off && x.leave && !x.leave.covered);
+    if (!to || !m) return;
+    m.leave.covered = to; s.staff.push({ id: to, role: m.role, subFor: off });
+    track("try", "老闆指定代課");
+    save(); render(); toast(`已指定 ${vStaff(to).name} 代課`);
+  });
+  if ($("role_add")) $("role_add").onclick = () => {
+    const r = $("role_new").value.trim();
+    if (!r) { toast("請輸入角色名稱"); return; }
+    if (v.roles.includes(r)) { toast("已經有這個角色了"); return; }
+    v.roles.push(r); track("try", "老闆新增角色");
+    save(); render(); toast(`已新增角色「${r}」`);
+  };
+  document.querySelectorAll("[data-roledel]").forEach(b => b.onclick = () => {
+    const r = b.dataset.roledel;
+    if (v.sessions.some(s => s.staff.some(m => m.role === r) || (s.open || []).some(o => o.role === r))) { toast(`「${r}」還有排班在用，不能刪`); return; }
+    v.roles = v.roles.filter(x => x !== r);
+    save(); render(); toast(`已刪除角色「${r}」`);
+  });
+  if ($("vWho")) $("vWho").onchange = (e) => { visitStaff = e.target.value; visitEdit = visitLeave = null; render(); };
   document.querySelectorAll("[data-shot]").forEach(i => i.onchange = () => { if (i.files && i.files[0]) vCheckin(i.dataset.shot, visitStaff, i.files[0]); });
   document.querySelectorAll("[data-fake]").forEach(b => b.onclick = () => vCheckin(b.dataset.fake, visitStaff, null));
   document.querySelectorAll("[data-report]").forEach(b => b.onclick = () => {
     const sid = b.dataset.report, s = vSession(sid), log = vLog(sid, visitStaff);
-    const me = s.staff.find(m => m.id === visitStaff);
-    if (me.role === "主教") {
+    const me = s.staff.find(m => m.id === visitStaff && !m.leave);
+    if (me.role === LEAD_ROLE) {
       const raw = $("v_actual_" + sid).value.trim(), topic = $("v_topic_" + sid).value.trim();
       if (raw === "") { toast("請填實到人數"); return; }
       if (!topic) { toast("請填課程主題"); return; }
@@ -932,80 +987,170 @@ function renderCheckin() {
   document.querySelectorAll("[data-sdel]").forEach(b => b.onclick = () => vScheduleDel(b.dataset.sdel));
 }
 
-// 老師手機看到的樣子
+// ===== 老師手機（分成：今天／班表／我的紀錄） =====
+function vTodayCard({ s, m: me, log }) {
+  const key = vKey(s.id, visitStaff), lead = me.role === LEAD_ROLE;
+  let body;
+  if (!log || !log.inAt) {
+    body = visitLeave === s.id ? vLeaveFormHTML(s) : `
+      <label class="btn primary" style="display:block;text-align:center;margin-top:10px">📷 到園所了，打卡拍照
+        <input type="file" accept="image/*" capture="environment" data-shot="${esc(s.id)}" hidden></label>
+      <div class="actions" style="margin-top:6px;justify-content:space-between">
+        <button class="btn" data-fake="${esc(s.id)}">沒有相機？示意照片打卡</button>
+        <button class="btn del" data-leave="${esc(s.id)}">我要請假</button>
+      </div>`;
+  } else {
+    const shot = log.photo ? photoThumbHTML(key, 64) : "";
+    const stamp = `<div class="row" style="margin-top:10px"><span class="green"><b>✅ 已打卡 ${esc(log.inAt)}</b></span>${shot}</div>`;
+    if (log.done && visitEdit !== key) {
+      body = stamp + `
+        <div class="rule" style="justify-content:space-between">
+          <span>${lead ? `實到 <b>${log.actual}</b>／${s.expect} 人${log.makeup ? `・補課 ${log.makeup} 人` : ""}・主題：${esc(log.topic || "")}` : `${esc(me.role)}已回報`}${log.note ? `<br><span class="hint">備註：${esc(log.note)}</span>` : ""}</span>
+          <button class="btn" data-redo="${esc(s.id)}">修改</button>
+        </div>`;
+    } else {
+      body = stamp + `
+        <div class="form">
+          ${lead ? `
+          <label>實到人數（應到 ${s.expect} 人）<input id="v_actual_${esc(s.id)}" type="number" min="0" inputmode="numeric" value="${log.done ? log.actual : ""}"></label>
+          <label>當日補課人數（沒有免填）<input id="v_makeup_${esc(s.id)}" type="number" min="0" inputmode="numeric" value="${log.done && log.makeup ? log.makeup : ""}"></label>
+          <label class="full">課程主題<input id="v_topic_${esc(s.id)}" value="${esc(log.done ? log.topic || "" : "")}"></label>` : `
+          <div class="full hint">${esc(me.role)}不用填人數，確認有到就好。</div>`}
+          <label class="full">特殊情況（沒有免填）<input id="v_note_${esc(s.id)}" value="${esc(log.note || "")}"></label>
+        </div>
+        <button class="btn primary" data-report="${esc(s.id)}" style="width:100%;margin-top:10px">下課了，送出回報</button>`;
+    }
+  }
+  return `
+    <div class="card">
+      ${vShiftHeadHTML(s, me, false)}
+      ${vPlanHTML(s, visitStaff, log)}
+      ${body}
+    </div>`;
+}
+function vShiftHeadHTML(s, me, withDay) {
+  return `
+      <div class="row">
+        <div>
+          <div class="name">${withDay ? esc(dayLabel(s.day || 0)) + "　" : ""}${esc(s.slot)}</div>
+          <div class="meta">📍 ${esc(vPlace(s))}・${esc(s.type)}${me.subFor ? `・代 ${esc(vStaff(me.subFor).name)} 的班` : ""}</div>
+        </div>
+        <span class="pill ${me.role === LEAD_ROLE ? "paid" : "gray"}">${esc(me.role)}</span>
+      </div>`;
+}
+function vLeaveFormHTML(s) {
+  return `
+      <div class="rule" style="display:block">
+        <b>這一堂要請假</b>
+        <div class="planrow"><input id="v_leave_${esc(s.id)}" placeholder="請假原因，例如：看診" maxlength="40"></div>
+        <div class="actions" style="margin-top:8px">
+          <button class="btn" data-leavecancel="1">不請了</button>
+          <button class="btn primary" data-leaveok="${esc(s.id)}">送出請假</button>
+        </div>
+        <div class="hint" style="margin-top:6px">送出後老闆會看到，這一堂會開放給其他老師代課。</div>
+      </div>`;
+}
+
 function vTeacherHTML() {
   const v = data.visit;
+  const who = `
+    <div class="card">
+      <div class="row"><b>我是</b>
+        <select id="vWho" style="flex:1;max-width:60%">
+          ${v.staff.map(s => `<option value="${esc(s.id)}" ${s.id === visitStaff ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="hint" style="margin-top:6px">Demo 才需要選。正式版老師登入後只會看到自己的，別人不能代填。</div>
+    </div>`;
+  const sub = visitSub.teacher;
+  if (sub === "shifts") return who + vTeacherShiftsHTML();
+  if (sub === "mine") return who + vTeacherMineHTML();
   const mine = vDuties().filter(d => d.m.id === visitStaff);
-  const m = vMonth(visitStaff);
-  const cards = mine.map(({ s, m: me, log }) => {
-    const key = vKey(s.id, visitStaff), lead = me.role === "主教";
-    let body;
-    if (!log || !log.inAt) {
-      body = `
-        <label class="btn primary" style="display:block;text-align:center;margin-top:10px">📷 到園所了，打卡拍照
-          <input type="file" accept="image/*" capture="environment" data-shot="${esc(s.id)}" hidden></label>
-        <button class="btn" data-fake="${esc(s.id)}" style="width:100%;margin-top:6px">沒有相機？用示意照片打卡</button>`;
-    } else {
-      const shot = log.photo ? photoThumbHTML(key, 64) : "";
-      const stamp = `<div class="row" style="margin-top:10px"><span class="green"><b>✅ 已打卡 ${esc(log.inAt)}</b></span>${shot}</div>`;
-      if (log.done && visitEdit !== key) {
-        body = stamp + `
-          <div class="rule" style="justify-content:space-between">
-            <span>${lead ? `實到 <b>${log.actual}</b>／${s.expect} 人${log.makeup ? `・補課 ${log.makeup} 人` : ""}・主題：${esc(log.topic || "")}` : "助教已回報"}${log.note ? `<br><span class="hint">備註：${esc(log.note)}</span>` : ""}</span>
-            <button class="btn" data-redo="${esc(s.id)}">修改</button>
-          </div>`;
-      } else {
-        body = stamp + `
-          <div class="form">
-            ${lead ? `
-            <label>實到人數（應到 ${s.expect} 人）<input id="v_actual_${esc(s.id)}" type="number" min="0" inputmode="numeric" value="${log.done ? log.actual : ""}"></label>
-            <label>當日補課人數（沒有免填）<input id="v_makeup_${esc(s.id)}" type="number" min="0" inputmode="numeric" value="${log.done && log.makeup ? log.makeup : ""}"></label>
-            <label class="full">課程主題<input id="v_topic_${esc(s.id)}" value="${esc(log.done ? log.topic || "" : "")}"></label>` : `
-            <div class="full hint">助教不用填人數，確認有到就好。</div>`}
-            <label class="full">特殊情況（沒有免填）<input id="v_note_${esc(s.id)}" value="${esc(log.note || "")}"></label>
-          </div>
-          <button class="btn primary" data-report="${esc(s.id)}" style="width:100%;margin-top:10px">下課了，送出回報</button>`;
-      }
-    }
-    return `
-      <div class="card">
-        <div class="row">
-          <div>
-            <div class="name">${esc(s.slot)}</div>
-            <div class="meta">${esc(vVenue(s.venue).name)}・${esc(s.type)}</div>
-          </div>
-          <span class="pill ${lead ? "paid" : "gray"}">${esc(me.role)}</span>
-        </div>
-        ${vPlanHTML(s, visitStaff, log)}
-        ${body}
-      </div>`;
-  }).join("");
-  // 之後幾天老闆已經排好的班：先看得到，也可以先填要做什麼
+  const onLeave = v.sessions.filter(s => (s.day || 0) === 0 && s.staff.some(m => m.id === visitStaff && m.leave));
+  return who + `
+    <div class="hint" style="margin:0 2px 8px">今天的課（${mine.length} 堂）</div>
+    ${mine.map(vTodayCard).join("") || `<div class="card hint">今天沒有排課。到「班表」可以看之後的班，或報名開放中的時段。</div>`}
+    ${onLeave.map(s => `<div class="card hint">🛌 ${esc(s.slot)}「${esc(vPlace(s))}」已請假。</div>`).join("")}
+    <div class="hint" style="margin:0 2px">Demo 拍的照片會先在手機上縮小，只存在你這支手機的瀏覽器裡，不會上傳。正式版會存進教室自己的雲端硬碟。</div>`;
+}
+
+// 可以報名的缺：老闆開放的名額＋有人請假還沒人代的班
+function vOpenings() {
+  const out = [];
+  data.visit.sessions.forEach(s => {
+    (s.open || []).forEach((o, i) => out.push({ s, kind: "open", ref: String(i), role: o.role }));
+    s.staff.forEach(m => { if (m.leave && !m.leave.covered) out.push({ s, kind: "sub", ref: m.id, role: m.role, who: m.id }); });
+  });
+  return out.sort((a, b) => (a.s.day || 0) - (b.s.day || 0) || a.s.slot.localeCompare(b.s.slot));
+}
+const roleOptions = (cur) => data.visit.roles.map(r => `<option ${r === cur ? "selected" : ""}>${esc(r)}</option>`).join("");
+const placeList = () => `<datalist id="placeList">${data.visit.venues.map(x => `<option value="${esc(x.name)}">`).join("")}</datalist>`;
+
+function vTeacherShiftsHTML() {
   const later = vDuties("all").filter(d => d.m.id === visitStaff && (d.s.day || 0) > 0);
-  const laterCards = later.map(({ s, m: me, log }) => `
-      <div class="card">
-        <div class="row">
-          <div>
-            <div class="name">${esc(dayLabel(s.day))}　${esc(s.slot)}</div>
-            <div class="meta">${esc(vVenue(s.venue).name)}・${esc(s.type)}</div>
-          </div>
-          <span class="pill ${me.role === "主教" ? "paid" : "gray"}">${esc(me.role)}</span>
+  const leaves = [];
+  data.visit.sessions.forEach(s => s.staff.forEach(m => { if (m.id === visitStaff && m.leave) leaves.push({ s, m }); }));
+  const opens = vOpenings().filter(o => o.who !== visitStaff && !o.s.staff.some(m => m.id === visitStaff && !m.leave));
+  return `
+    <div class="hint" style="margin:0 2px 8px">我接下來的班（${later.length} 堂）</div>
+    ${later.map(({ s, m: me, log }) => `
+    <div class="card">
+      ${vShiftHeadHTML(s, me, true)}
+      ${vPlanHTML(s, visitStaff, log)}
+      ${visitLeave === s.id ? vLeaveFormHTML(s) : `<div class="actions" style="margin-top:8px"><button class="btn del" data-leave="${esc(s.id)}">我要請假</button></div>`}
+    </div>`).join("") || `<div class="card hint">之後幾天還沒有班。</div>`}
+    ${leaves.map(({ s, m }) => `
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="name">🛌 ${esc(dayLabel(s.day || 0))}　${esc(s.slot)}</div>
+          <div class="meta">📍 ${esc(vPlace(s))}・已請假（${esc(m.leave.reason || "未填原因")}）・${m.leave.covered ? `由 ${esc(vStaff(m.leave.covered).name)} 代課` : "還沒有人代課"}</div>
         </div>
-        ${vPlanHTML(s, visitStaff, log)}
-      </div>`).join("");
+        ${m.leave.covered ? "" : `<button class="btn" data-unleave="${esc(s.id)}">取消請假</button>`}
+      </div>
+    </div>`).join("")}
+    <div class="hint" style="margin:0 2px 8px">可以報名的班（${opens.length} 個缺）・老闆開放或有人請假就會出現</div>
+    ${opens.map(o => `
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="name">${esc(dayLabel(o.s.day || 0))}　${esc(o.s.slot)}</div>
+          <div class="meta">📍 ${esc(vPlace(o.s))}・${esc(o.s.type)}</div>
+          <span class="pill ${o.kind === "sub" ? "unpaid" : "paid"}">${o.kind === "sub" ? `代課：${esc(vStaff(o.who).name)} 請假` : "開放報名"}</span>
+        </div>
+      </div>
+      <div class="planrow">
+        <select id="v_takerole_${esc(o.s.id)}_${esc(o.kind)}_${esc(o.ref)}" style="flex:1">${roleOptions(o.role)}</select>
+        <button class="btn primary" data-take="${esc(o.s.id)}|${esc(o.kind)}|${esc(o.ref)}">我要上這一班</button>
+      </div>
+    </div>`).join("") || `<div class="card hint">目前沒有開放報名的班。</div>`}
+    <div class="card">
+      <b>自己加一堂班</b>
+      <div class="hint">臨時接的課、老闆還沒排到的班，自己填日期、時間和地點就好，老闆後台會看到。</div>
+      <div class="form">
+        <label class="full">日期<input id="ss_date" type="date" value="${ymd(dayDate(1))}" min="${ymd(dayDate(0))}"></label>
+        <label>開始時間<input id="ss_from" type="time" value="09:00"></label>
+        <label>結束時間<input id="ss_to" type="time" value="09:50"></label>
+        <label class="full">地點（可以選，也可以自己打）<input id="ss_place" list="placeList" placeholder="例如：範例幼兒園・乙園">${placeList()}</label>
+        <label>課程<input id="ss_type" placeholder="例如：幼兒園美術"></label>
+        <label>我的角色<select id="ss_role">${roleOptions()}</select></label>
+      </div>
+      <button class="btn dark" id="ss_add" style="width:100%;margin-top:10px">加入我的班表</button>
+    </div>`;
+}
+
+function vTeacherMineHTML() {
+  const v = data.visit, m = vMonth(visitStaff);
   const adminList = v.admin.filter(a => a.staff === visitStaff);
   return `
     <div class="card">
-      <b>我是</b>
-      <select id="vWho" style="width:100%;margin:10px 0 4px">
-        ${v.staff.map(s => `<option value="${esc(s.id)}" ${s.id === visitStaff ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
-      </select>
-      <div class="hint">Demo 才需要選。正式版老師登入後只會看到自己的課，別人不能代填。</div>
+      <b>我這個月的紀錄</b>
+      <div class="grid g2" style="margin:10px 0 0">
+        ${v.roles.map(r => `<div class="kpi"><div class="label">${esc(r)}</div><div class="num blue">${m.byRole[r] || 0} <span style="font-size:14px">時段</span></div></div>`).join("")}
+      </div>
+      <div class="total"><span>行政</span><b>${m.admin} 小時</b></div>
+      <div class="hint" style="margin-top:6px">老師自己隨時看得到，月底前就能先核對，不用等薪資出來才發現少算。</div>
     </div>
-    <div class="hint" style="margin:0 2px 8px">今天的課（${mine.length} 堂）</div>
-    ${cards || `<div class="card hint">今天沒有排課。</div>`}
-    <div class="hint" style="margin:0 2px 8px">接下來的班（${later.length} 堂）・老闆排好就會出現在這裡</div>
-    ${laterCards || `<div class="card hint">之後幾天還沒有排班。</div>`}
     <div class="card">
       <b>行政工作</b>
       <div class="hint">不用再把時間寫在意見欄，直接填時數，月底自動加總。</div>
@@ -1019,95 +1164,79 @@ function vTeacherHTML() {
           <span>${esc(a.date === todayMD() ? "今天" : (a.date || "今天"))}・${a.hours} 小時${a.what ? "・" + esc(a.what) : ""}</span>
           <button class="btn del" data-adel="${esc(a.id)}">刪除</button>
         </div>`).join("")}
-    </div>
-    <div class="card">
-      <b>我這個月的紀錄</b>
-      <div class="grid" style="margin:10px 0 0">
-        <div class="kpi"><div class="label">主教</div><div class="num blue">${m.lead} <span style="font-size:14px">時段</span></div></div>
-        <div class="kpi"><div class="label">助教</div><div class="num blue">${m.assist} <span style="font-size:14px">時段</span></div></div>
-      </div>
-      <div class="total"><span>行政</span><b>${m.admin} 小時</b></div>
-      <div class="hint" style="margin-top:6px">老師自己隨時看得到，月底前就能先核對，不用等薪資出來才發現少算。</div>
-    </div>
-    <div class="hint" style="margin:0 2px">Demo 拍的照片會先在手機上縮小，只存在你這支手機的瀏覽器裡，不會上傳。正式版會存進教室自己的雲端硬碟。</div>`;
-}
-
-// 老闆後台：預排老師上班時間（排班）
-function vScheduleHTML() {
-  const v = data.visit;
-  const days = [...new Set(v.sessions.map(s => s.day || 0))].sort((a, b) => a - b);
-  const list = days.map(n => `
-      <div class="daytitle">${esc(dayLabel(n))}</div>
-      ${v.sessions.filter(s => (s.day || 0) === n).sort((a, b) => a.slot.localeCompare(b.slot)).map(s => `
-      <div class="row" style="margin-top:8px;align-items:flex-start">
-        <div>
-          <div class="name" style="font-size:15px">${esc(s.slot)}　<span class="meta">${esc(vVenue(s.venue).name)}・${esc(s.type)}</span></div>
-          ${s.staff.map(m => { const lg = vLog(s.id, m.id); return `
-          <div class="meta">${esc(vStaff(m.id).name)}（${esc(m.role)}）${lg && lg.plan ? "・📝 " + esc(lg.plan) : `・<span style="color:var(--warn)">還沒填要做什麼</span>`}</div>`; }).join("")}
-          ${s.todo ? `<div class="hint">📌 交辦：${esc(s.todo)}</div>` : ""}
-        </div>
-        <button class="btn del" type="button" data-sdel="${esc(s.id)}">刪除</button>
-      </div>`).join("")}`).join("");
-  return `
-    <div class="card" id="vSchedule">
-      <b>排班：預排老師上班時間</b>
-      <div class="hint">老闆先排好哪一天、哪個時段、誰去哪間園所。排好後老師手機馬上看得到，也可以先填那一堂要做什麼。</div>
-      ${list || `<div class="meta" style="margin-top:8px">還沒有排班。</div>`}
-      <div class="daytitle">＋ 新增一筆排班</div>
-      <div class="form">
-        <label class="full">日期<input id="sc_date" type="date" value="${ymd(dayDate(1))}" min="${ymd(dayDate(0))}"></label>
-        <label>開始時間<input id="sc_from" type="time" value="09:00"></label>
-        <label>結束時間<input id="sc_to" type="time" value="09:50"></label>
-        <label>園所<select id="sc_venue">${v.venues.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>
-        <label>課程<input id="sc_type" placeholder="例如：幼兒園美術"></label>
-        <label>老師<select id="sc_staff">${v.staff.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>
-        <label>身分<select id="sc_role"><option>主教</option><option>助教</option></select></label>
-        <label>應到人數<input id="sc_expect" type="number" min="0" inputmode="numeric" placeholder="例如：15"></label>
-        <label>交辦事項（選填）<input id="sc_todo" placeholder="例如：帶上週作品去發還" maxlength="80"></label>
-      </div>
-      <button class="btn dark" type="button" id="sc_add" style="width:100%;margin-top:10px">加入排班</button>
-      <div class="hint" style="margin-top:6px">同一天、同時段、同園所再加一位老師，會排進同一堂（例如主教＋助教）。</div>
     </div>`;
 }
-function vScheduleAdd() {
-  const v = data.visit;
-  const dateStr = $("sc_date").value, from = $("sc_from").value, to = $("sc_to").value;
-  const type = $("sc_type").value.trim(), staff = $("sc_staff").value, role = $("sc_role").value;
-  if (!dateStr) { toast("請選日期"); return; }
+
+// 老師：報名一個缺（老闆開放的名額，或代請假老師的班）
+function vTake(sid, kind, ref) {
+  const s = vSession(sid);
+  if (!s) return;
+  if (s.staff.some(m => m.id === visitStaff && !m.leave)) { toast("你已經在這一堂了"); return; }
+  const role = $(`v_takerole_${sid}_${kind}_${ref}`).value;
+  s.staff = s.staff.filter(m => !(m.id === visitStaff && m.leave && kind === "open"));
+  if (kind === "open") {
+    if (!(s.open || [])[Number(ref)]) return;
+    s.open.splice(Number(ref), 1);
+    s.staff.push({ id: visitStaff, role, by: "signup" });
+  } else {
+    const off = s.staff.find(m => m.id === ref && m.leave && !m.leave.covered);
+    if (!off) return;
+    off.leave.covered = visitStaff;
+    s.staff.push({ id: visitStaff, role, subFor: ref });
+  }
+  track("try", kind === "sub" ? "老師接代課" : "老師報名班");
+  save(); render(); toast(`已報名：${dayLabel(s.day || 0)} ${s.slot}（${role}）`);
+}
+// 老師：自己加一堂班
+function vSelfAdd() {
+  const p = vReadShiftForm("ss");
+  if (!p) return;
+  const s = vFindOrMakeSession(p);
+  if (!s) return;
+  if (s.staff.some(m => m.id === visitStaff && !m.leave)) { toast("你已經在這一堂了"); return; }
+  s.staff.push({ id: visitStaff, role: $("ss_role").value, by: "self" });
+  track("try", "老師自己加班");
+  save(); render(); toast(`已加入：${dayLabel(p.day)} ${p.slot}`);
+}
+// 讀「日期／時間／地點／課程」表單（老師自己加班 ss_、老闆排班 sc_ 共用）
+function vReadShiftForm(px) {
+  const dateStr = $(px + "_date").value, from = $(px + "_from").value, to = $(px + "_to").value;
+  const place = $(px + "_place").value.trim(), type = $(px + "_type").value.trim();
+  if (!dateStr) { toast("請選日期"); return null; }
   const [y, mo, d] = dateStr.split("-").map(Number);
   const day = Math.round((new Date(y, mo - 1, d) - dayDate(0)) / 86400000);
-  if (day < 0) { toast("日期不能早於今天"); return; }
-  if (!from || !to || from >= to) { toast("結束時間要晚於開始時間"); return; }
-  const slot = from + "–" + to, venue = $("sc_venue").value;
-  let s = v.sessions.find(x => (x.day || 0) === day && x.slot === slot && x.venue === venue);
-  if (s) {
-    if (s.staff.some(m => m.id === staff)) { toast(vStaff(staff).name + " 已經排在這一堂了"); return; }
-    s.staff.push({ id: staff, role });
-    if ($("sc_todo").value.trim()) s.todo = $("sc_todo").value.trim();
-  } else {
-    if (!type) { toast("請填課程"); return; }
-    s = { id: "g" + Date.now().toString(36), day, slot, venue, type, expect: num($("sc_expect").value), staff: [{ id: staff, role }], todo: $("sc_todo").value.trim() };
-    v.sessions.push(s);
-  }
-  track("try", "老闆排班");
-  save(); render();
-  toast(`已排班：${dayLabel(day)} ${slot} ${vStaff(staff).name}（${role}）`);
-  const el = $("vSchedule"); if (el) el.scrollIntoView({ block: "start" });
+  if (day < 0) { toast("日期不能早於今天"); return null; }
+  if (!from || !to || from >= to) { toast("結束時間要晚於開始時間"); return null; }
+  if (!place) { toast("請填地點"); return null; }
+  return { day, slot: from + "–" + to, place, type };
 }
-function vScheduleDel(sid) {
-  const v = data.visit, s = vSession(sid);
-  if (!s) return;
-  const used = v.logs.some(l => l.session === sid && l.inAt);
-  if (!confirm(`確定刪除 ${dayLabel(s.day || 0)} ${s.slot}「${vVenue(s.venue).name}」這一堂排班嗎？` + (used ? "\n已經有老師打卡，打卡與回報紀錄會一起刪除。" : ""))) return;
-  v.sessions = v.sessions.filter(x => x.id !== sid);
-  v.logs = v.logs.filter(l => l.session !== sid);
-  track("try", "老闆刪除排班");
-  save(); render(); toast("已刪除這一堂排班");
+// 同一天、同時段、同地點算同一堂；沒有就新開一堂
+function vFindOrMakeSession(p) {
+  const v = data.visit;
+  let s = v.sessions.find(x => (x.day || 0) === p.day && x.slot === p.slot && vPlace(x) === p.place);
+  if (s) return s;
+  if (!p.type) { toast("請填課程"); return null; }
+  const known = v.venues.find(x => x.name === p.place);
+  s = { id: "g" + Date.now().toString(36), day: p.day, slot: p.slot, type: p.type, expect: p.expect || 0, staff: [], open: [], todo: "" };
+  if (known) s.venue = known.id; else s.place = p.place;
+  v.sessions.push(s);
+  return s;
+}
+function vLeave(sid, reason) {
+  const s = vSession(sid), m = s && s.staff.find(x => x.id === visitStaff && !x.leave);
+  if (!m) return;
+  m.leave = { reason };
+  visitLeave = null;
+  track("try", "老師請假");
+  save(); render(); toast("已送出請假，老闆後台會看到");
 }
 
-// 老闆後台看到的樣子
+// ===== 老闆後台（分成：今天／排班／彙總與設定） =====
 function vBossHTML() {
-  const v = data.visit, all = vDuties();
+  const sub = visitSub.boss;
+  if (sub === "sched") return vBossSchedHTML();
+  if (sub === "sum") return vBossSumHTML();
+  const all = vDuties();
   const inN = all.filter(d => d.log && d.log.inAt).length;
   const doneN = all.filter(d => d.log && d.log.done).length;
   const todo = all.filter(d => !(d.log && d.log.done));
@@ -1126,7 +1255,7 @@ function vBossHTML() {
         <div class="row" style="margin-top:10px">
           <div>
             <div class="name">${esc(vStaff(d.m.id).name)}　<span class="pill gray">${esc(d.m.role)}</span></div>
-            <div class="meta">${esc(d.s.slot)}・${esc(vVenue(d.s.venue).name)}</div>
+            <div class="meta">${esc(d.s.slot)}・${esc(vPlace(d.s))}</div>
             ${planLine(d)}
             <span class="pill ${d.log && d.log.inAt ? "gray" : "unpaid"}">${d.log && d.log.inAt ? `已打卡 ${esc(d.log.inAt)}・未回報` : "未打卡"}</span>
             ${d.log && d.log.inAt ? `<div style="margin-top:6px">${photoThumbHTML(vKey(d.s.id, d.m.id), 48)}</div>` : ""}
@@ -1138,31 +1267,142 @@ function vBossHTML() {
       <b>今天已回報</b>
       ${done.length ? `
       <table style="margin-top:6px">
-        <tr><th>老師／園所</th><th>打卡</th><th>實到</th></tr>
+        <tr><th>老師／地點</th><th>打卡</th><th>實到</th></tr>
         ${done.map(d => `
         <tr>
-          <td>${esc(vStaff(d.m.id).name)}（${esc(d.m.role)}）<br><span class="hint">${esc(d.s.slot)}・${esc(vVenue(d.s.venue).name)}</span>${d.log.plan ? `<br><span class="hint">📝 ${esc(d.log.plan)}</span>` : ""}</td>
+          <td>${esc(vStaff(d.m.id).name)}（${esc(d.m.role)}）<br><span class="hint">${esc(d.s.slot)}・${esc(vPlace(d.s))}</span>${d.log.plan ? `<br><span class="hint">📝 ${esc(d.log.plan)}</span>` : ""}</td>
           <td>${esc(d.log.inAt)}<div style="margin-top:4px">${photoThumbHTML(vKey(d.s.id, d.m.id), 40)}</div></td>
-          <td>${d.m.role === "主教" ? `${d.log.actual}／${d.s.expect}` : "—"}</td>
+          <td>${d.m.role === LEAD_ROLE ? `${d.log.actual}／${d.s.expect}` : "—"}</td>
         </tr>`).join("")}
       </table>` : `<div class="meta" style="margin-top:8px">還沒有人回報。</div>`}
+    </div>`;
+}
+
+function vBossSchedHTML() {
+  const v = data.visit;
+  const leaves = [];
+  v.sessions.forEach(s => s.staff.forEach(m => { if (m.leave) leaves.push({ s, m }); }));
+  const days = [...new Set(v.sessions.map(s => s.day || 0))].sort((a, b) => a - b);
+  const list = days.map(n => `
+      <div class="daytitle">${esc(dayLabel(n))}</div>
+      ${v.sessions.filter(s => (s.day || 0) === n).sort((a, b) => a.slot.localeCompare(b.slot)).map(s => `
+      <div class="row" style="margin-top:8px;align-items:flex-start">
+        <div>
+          <div class="name" style="font-size:15px">${esc(s.slot)}　<span class="meta">📍 ${esc(vPlace(s))}・${esc(s.type)}</span></div>
+          ${s.staff.map(m => { const lg = vLog(s.id, m.id); return m.leave
+            ? `<div class="meta" style="text-decoration:line-through">${esc(vStaff(m.id).name)}（${esc(m.role)}）請假</div>`
+            : `<div class="meta">${esc(vStaff(m.id).name)}（${esc(m.role)}）${m.subFor ? "・代課" : m.by === "self" ? "・老師自己加的" : m.by === "signup" ? "・老師報名的" : ""}${lg && lg.plan ? "・📝 " + esc(lg.plan) : `・<span style="color:var(--warn)">還沒填要做什麼</span>`}</div>`; }).join("")}
+          ${(s.open || []).map(o => `<div class="meta"><span class="pill paid">開放報名</span> ${esc(o.role)}・還沒有人報</div>`).join("")}
+          ${s.todo ? `<div class="hint">📌 交辦：${esc(s.todo)}</div>` : ""}
+        </div>
+        <button class="btn del" type="button" data-sdel="${esc(s.id)}">刪除</button>
+      </div>`).join("")}`).join("");
+  return `
+    ${leaves.length ? `
+    <div class="card">
+      <b>請假與代課</b>
+      <div class="hint">老師在手機上請假，這裡馬上看得到。可以等其他老師自己報名代課，也可以直接指定。</div>
+      ${leaves.map(({ s, m }) => `
+      <div style="margin-top:10px">
+        <div class="name" style="font-size:15px">${esc(vStaff(m.id).name)}　<span class="meta">${esc(dayLabel(s.day || 0))} ${esc(s.slot)}・${esc(vPlace(s))}</span></div>
+        <div class="meta">原因：${esc(m.leave.reason || "未填")}・角色：${esc(m.role)}</div>
+        ${m.leave.covered
+          ? `<span class="pill paid">已由 ${esc(vStaff(m.leave.covered).name)} 代課</span>`
+          : `<span class="pill unpaid">還沒有人代課</span>
+        <div class="planrow">
+          <select id="as_${esc(s.id)}_${esc(m.id)}" style="flex:1">${v.staff.filter(x => !s.staff.some(y => y.id === x.id)).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("") || `<option value="">沒有其他老師可以排</option>`}</select>
+          <button class="btn" data-assign="${esc(s.id)}|${esc(m.id)}">指定代課</button>
+        </div>`}
+      </div>`).join("")}
+    </div>` : ""}
+    <div class="card" id="vSchedule">
+      <b>排班表</b>
+      <div class="hint">老闆排的、老師自己報名的、老師自己加的班，都在這裡。</div>
+      ${list || `<div class="meta" style="margin-top:8px">還沒有排班。</div>`}
     </div>
-    ${vScheduleHTML()}
+    <div class="card">
+      <b>＋ 新增一堂班</b>
+      <div class="hint">指定老師，或選「開放報名」讓老師自己在手機上報。</div>
+      <div class="form">
+        <label class="full">日期<input id="sc_date" type="date" value="${ymd(dayDate(1))}" min="${ymd(dayDate(0))}"></label>
+        <label>開始時間<input id="sc_from" type="time" value="09:00"></label>
+        <label>結束時間<input id="sc_to" type="time" value="09:50"></label>
+        <label class="full">地點（可以選，也可以自己打）<input id="sc_place" list="placeList" placeholder="例如：範例幼兒園・乙園">${placeList()}</label>
+        <label>課程<input id="sc_type" placeholder="例如：幼兒園美術"></label>
+        <label>應到人數<input id="sc_expect" type="number" min="0" inputmode="numeric" placeholder="例如：15"></label>
+        <label>誰上<select id="sc_staff"><option value="">開放報名（老師自己報）</option>${v.staff.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>
+        <label>角色<select id="sc_role">${roleOptions()}</select></label>
+        <label class="full">交辦事項（選填）<input id="sc_todo" placeholder="例如：帶上週作品去發還" maxlength="80"></label>
+      </div>
+      <button class="btn dark" type="button" id="sc_add" style="width:100%;margin-top:10px">加入排班</button>
+      <div class="hint" style="margin-top:6px">同一天、同時段、同地點再加一次，會排進同一堂（例如主教＋助教）。</div>
+    </div>`;
+}
+
+function vBossSumHTML() {
+  const v = data.visit;
+  return `
     <div class="card">
       <b>本月時段彙總</b>
-      <div class="hint">依打卡與回報自動加總，主教、助教、行政分開算。</div>
+      <div class="hint">依打卡與回報自動加總，每種角色分開算。</div>
+      <div style="overflow-x:auto">
       <table style="margin-top:6px">
-        <tr><th>老師</th><th>主教時段</th><th>助教時段</th><th>行政時數</th></tr>
+        <tr><th>老師</th>${v.roles.map(r => `<th>${esc(r)}</th>`).join("")}<th>行政時數</th></tr>
         ${v.staff.map(s => { const m = vMonth(s.id); return `
-        <tr><td>${esc(s.name)}</td><td>${m.lead}</td><td>${m.assist}</td><td>${m.admin}</td></tr>`; }).join("")}
+        <tr><td>${esc(s.name)}</td>${v.roles.map(r => `<td>${m.byRole[r] || 0}</td>`).join("")}<td>${m.admin}</td></tr>`; }).join("")}
       </table>
+      </div>
       <div class="hint" style="margin-top:8px">每個時段、每小時算多少，正式版照教室自己的規則設定。</div>
     </div>
     <div class="card">
-      <b>園所名單</b>
-      <div class="hint">固定名單由老闆維護，老師不用手打，同一間園所不會出現好幾種寫法。</div>
+      <b>角色清單</b>
+      <div class="hint">老闆自己訂有哪些角色，老師排班、報名時從這裡選。「${esc(LEAD_ROLE)}」負責填實到人數，其他角色只要打卡。</div>
+      ${v.roles.map(r => `
+      <div class="row" style="margin-top:8px">
+        <span>${esc(r)}</span>
+        ${r === LEAD_ROLE ? `<span class="pill gray">固定</span>` : `<button class="btn del" data-roledel="${esc(r)}">刪除</button>`}
+      </div>`).join("")}
+      <div class="planrow">
+        <input id="role_new" placeholder="新增角色，例如：攝影、備料、實習" maxlength="10">
+        <button class="btn" id="role_add">新增</button>
+      </div>
+    </div>
+    <div class="card">
+      <b>常用地點</b>
+      <div class="hint">排班時可以直接選，也可以自己打新的地點。固定名單可以避免同一間園所出現好幾種寫法。</div>
       ${v.venues.map(x => `<div class="meta" style="margin-top:6px">・${esc(x.name)}</div>`).join("")}
     </div>`;
+}
+
+function vScheduleAdd() {
+  const p = vReadShiftForm("sc");
+  if (!p) return;
+  p.expect = num($("sc_expect").value);
+  const staff = $("sc_staff").value, role = $("sc_role").value, todo = $("sc_todo").value.trim();
+  const isNew = !data.visit.sessions.some(x => (x.day || 0) === p.day && x.slot === p.slot && vPlace(x) === p.place);
+  if (staff && !isNew) {
+    const ex = data.visit.sessions.find(x => (x.day || 0) === p.day && x.slot === p.slot && vPlace(x) === p.place);
+    if (ex.staff.some(m => m.id === staff && !m.leave)) { toast(vStaff(staff).name + " 已經排在這一堂了"); return; }
+  }
+  const s = vFindOrMakeSession(p);
+  if (!s) return;
+  if (staff) { s.staff = s.staff.filter(m => m.id !== staff); s.staff.push({ id: staff, role }); }
+  else { s.open = s.open || []; s.open.push({ role }); }
+  if (todo) s.todo = todo;
+  track("try", staff ? "老闆排班" : "老闆開放報名");
+  save(); render();
+  toast(`已排班：${dayLabel(p.day)} ${p.slot} ${staff ? vStaff(staff).name : "開放報名"}（${role}）`);
+  const el = $("vSchedule"); if (el) el.scrollIntoView({ block: "start" });
+}
+function vScheduleDel(sid) {
+  const v = data.visit, s = vSession(sid);
+  if (!s) return;
+  const used = v.logs.some(l => l.session === sid && l.inAt);
+  if (!confirm(`確定刪除 ${dayLabel(s.day || 0)} ${s.slot}「${vPlace(s)}」這一堂排班嗎？` + (used ? "\n已經有老師打卡，打卡與回報紀錄會一起刪除。" : ""))) return;
+  v.sessions = v.sessions.filter(x => x.id !== sid);
+  v.logs = v.logs.filter(l => l.session !== sid);
+  track("try", "老闆刪除排班");
+  save(); render(); toast("已刪除這一堂排班");
 }
 
 // ===== 6 步導覽 =====
@@ -1780,7 +2020,7 @@ $("resetBtn").onclick = () => {
   data = JSON.parse(JSON.stringify(SAMPLE));
   track("try", "重置範例");
   courseId = data.courses[0].id;
-  editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null; visitEdit = null;
+  editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null; visitEdit = visitLeave = null;
   photoClearAll();
   save(); render(); toast("已恢復範例資料");
 };
