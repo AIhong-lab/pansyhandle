@@ -105,7 +105,7 @@
     <div class="top">
       <div>
         <h1>範例教室 <span class="badge">Demo 展示版</span></h1>
-        <div class="sub">課程點名 × 學生收費 × 老師結算 × 月報表</div>
+        <div class="sub">課程點名 × 老師打卡回報 × 學生收費 × 老師結算 × 月報表</div>
       </div>
       <div class="hbtns">
         <button class="reset" id="tourBtn">▶ 6 步導覽</button>
@@ -116,6 +116,7 @@
       <button class="tab active" data-tab="signup">我要報名</button>
       <button class="tab" data-tab="line">LINE 通知</button>
       <button class="tab" data-tab="attend">今日點名</button>
+      <button class="tab" data-tab="checkin">老師打卡</button>
       <button class="tab" data-tab="pay">學生收費</button>
       <button class="tab" data-tab="teacher">老師結算</button>
       <button class="tab" data-tab="report">月報表</button>
@@ -165,7 +166,39 @@ const SAMPLE = {
     { id: "r9",  code: "1009", course: "c3", name: "鄭雅文", phone: "0900-000-009", paid: true,  method: "現金", note: "", status: "present" },
     { id: "r10", code: "1010", course: "c3", name: "蔡佳穎", phone: "0900-000-010", paid: false, method: "轉帳", note: "", status: "none" },
     { id: "r11", code: "1011", course: "c1", name: "周子晴", phone: "0900-000-011", paid: false, method: "轉帳", note: "", status: "none", wait: true }
-  ]
+  ],
+  // 老師打卡＋課後回報（老師到外面的園所上課；全部為虛構）
+  // sessions: 今天的課，一堂可以有多位老師，各有身分（主教／助教）
+  // logs: 一筆＝「哪一堂＋哪位老師」；inAt 打卡時間、done 已回報
+  // base: 這個月今天以前已經累計的時段數與行政時數（示範用）
+  visit: {
+    venues: [
+      { id: "v1", name: "範例公托・甲園" },
+      { id: "v2", name: "範例幼兒園・乙園" },
+      { id: "v3", name: "範例國小安親班・丙校" }
+    ],
+    staff: [
+      { id: "s1", name: "星星老師" },
+      { id: "s2", name: "月亮老師" },
+      { id: "s3", name: "太陽老師" }
+    ],
+    sessions: [
+      { id: "g1", slot: "09:00–09:50", venue: "v1", type: "公托美術",       expect: 12, staff: [{ id: "s1", role: "主教" }, { id: "s2", role: "助教" }] },
+      { id: "g2", slot: "10:30–11:20", venue: "v2", type: "幼兒園彩陶",     expect: 18, staff: [{ id: "s1", role: "主教" }] },
+      { id: "g3", slot: "14:00–14:50", venue: "v2", type: "幼兒園美術",     expect: 20, staff: [{ id: "s3", role: "主教" }, { id: "s2", role: "助教" }] },
+      { id: "g4", slot: "16:30–17:20", venue: "v3", type: "國小安親班美術", expect: 15, staff: [{ id: "s3", role: "主教" }] }
+    ],
+    logs: [
+      { session: "g1", staff: "s1", inAt: "08:52", photo: true, done: true, actual: 11, makeup: 0, topic: "葉子拓印", note: "" },
+      { session: "g1", staff: "s2", inAt: "08:55", photo: true, done: false }
+    ],
+    admin: [],
+    base: {
+      s1: { lead: 14, assist: 0, admin: 0 },
+      s2: { lead: 6,  assist: 9, admin: 4 },
+      s3: { lead: 12, assist: 2, admin: 1.5 }
+    }
+  }
 };
 
 const STORE_KEY = "classroom_demo_v3";
@@ -189,7 +222,11 @@ let presetCourse = null;    // 從點名頁按「新增學員」時預設的課�
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (!d.visit) d.visit = JSON.parse(JSON.stringify(SAMPLE.visit));   // 舊版暫存沒有老師打卡資料
+      return d;
+    }
   } catch (e) {}
   return JSON.parse(JSON.stringify(SAMPLE));
 }
@@ -606,6 +643,239 @@ function renderLine() {
     const text = msgs.filter(m => m.who === "bot").map(m => m.text).join("\n\n");
     copyText(text).then(() => toast("已複製，可以貼到 LINE 了"));
   };
+}
+
+// ===== 畫面：老師打卡（到園所打卡拍照＋課後回報，取代課後回報表單） =====
+let visitView = "teacher";   // teacher 老師視角 / boss 老闆視角
+let visitStaff = null;       // 目前示範的老師（正式版登入後自動帶出）
+let visitEdit = null;        // 正在修改回報的「場次|老師」
+const visitPhotos = {};      // 示範照片只放在這個畫面的記憶體，不存檔、不上傳
+const vStaff = (id) => data.visit.staff.find(s => s.id === id);
+const vVenue = (id) => data.visit.venues.find(v => v.id === id);
+const vSession = (id) => data.visit.sessions.find(s => s.id === id);
+const vLog = (sid, st) => data.visit.logs.find(l => l.session === sid && l.staff === st);
+const vKey = (sid, st) => sid + "|" + st;
+const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const num = (v) => Math.max(Math.floor(Number(v) || 0), 0);
+
+// 今天每一筆「哪一堂＋哪位老師」
+function vDuties() {
+  const out = [];
+  data.visit.sessions.forEach(s => s.staff.forEach(m => out.push({ s, m, log: vLog(s.id, m.id) })));
+  return out;
+}
+// 某位老師這個月的累計：主教時段、助教時段、行政時數（今天已回報的才算進去）
+function vMonth(st) {
+  const b = data.visit.base[st] || { lead: 0, assist: 0, admin: 0 };
+  const r = { lead: b.lead, assist: b.assist, admin: b.admin };
+  vDuties().forEach(d => { if (d.m.id === st && d.log && d.log.done) r[d.m.role === "主教" ? "lead" : "assist"]++; });
+  data.visit.admin.forEach(a => { if (a.staff === st) r.admin += Number(a.hours) || 0; });
+  return r;
+}
+function vCheckin(sid, st, file) {
+  let log = vLog(sid, st);
+  if (!log) { log = { session: sid, staff: st }; data.visit.logs.push(log); }
+  log.inAt = nowHM(); log.photo = true;
+  if (file) visitPhotos[vKey(sid, st)] = URL.createObjectURL(file);
+  track("try", "老師打卡拍照");
+  save(); render(); toast(`已打卡 ${log.inAt}`);
+}
+function vNudgeText(d) {
+  return `${vStaff(d.m.id).name} 您好，今天 ${d.s.slot}「${vVenue(d.s.venue).name}」的課` +
+    (d.log && d.log.inAt ? "已打卡，但還沒填課後回報" : "還沒打卡，也還沒回報") +
+    `，麻煩打開打卡頁補上，謝謝！\n${SITE_URL}#checkin`;
+}
+
+function renderCheckin() {
+  const v = data.visit;
+  if (!vStaff(visitStaff)) visitStaff = v.staff[0].id;
+  const head = `
+    <div class="card hint">📱 這一頁用來取代「下課後填表單」。老師是到外面的園所上課：<b>到了按打卡拍照，下課在同一堂補上人數</b>。園所、課程、身分、時段都從課表帶出來，不用再選、再打字。</div>
+    <div class="card row">
+      <b>現在看的是</b>
+      <div class="filters">
+        <button class="btn ${visitView === "teacher" ? "on" : ""}" data-vview="teacher">老師手機</button>
+        <button class="btn ${visitView === "boss" ? "on" : ""}" data-vview="boss">老闆後台</button>
+      </div>
+    </div>`;
+  $("view").innerHTML = head + (visitView === "teacher" ? vTeacherHTML() : vBossHTML());
+
+  document.querySelectorAll("[data-vview]").forEach(b => b.onclick = () => { visitView = b.dataset.vview; visitEdit = null; track("try", "老師打卡：" + b.textContent); render(); });
+  if ($("vWho")) $("vWho").onchange = (e) => { visitStaff = e.target.value; visitEdit = null; render(); };
+  document.querySelectorAll("[data-shot]").forEach(i => i.onchange = () => { if (i.files && i.files[0]) vCheckin(i.dataset.shot, visitStaff, i.files[0]); });
+  document.querySelectorAll("[data-fake]").forEach(b => b.onclick = () => vCheckin(b.dataset.fake, visitStaff, null));
+  document.querySelectorAll("[data-report]").forEach(b => b.onclick = () => {
+    const sid = b.dataset.report, s = vSession(sid), log = vLog(sid, visitStaff);
+    const me = s.staff.find(m => m.id === visitStaff);
+    if (me.role === "主教") {
+      const raw = $("v_actual_" + sid).value.trim(), topic = $("v_topic_" + sid).value.trim();
+      if (raw === "") { toast("請填實到人數"); return; }
+      if (!topic) { toast("請填課程主題"); return; }
+      log.actual = num(raw); log.makeup = num($("v_makeup_" + sid).value); log.topic = topic;
+    }
+    log.note = $("v_note_" + sid).value.trim();
+    log.done = true; visitEdit = null;
+    track("try", "老師課後回報");
+    save(); render(); toast("已回報，這一堂會算進本月時段");
+  });
+  document.querySelectorAll("[data-redo]").forEach(b => b.onclick = () => { visitEdit = vKey(b.dataset.redo, visitStaff); render(); });
+  if ($("vAdminAdd")) $("vAdminAdd").onclick = () => {
+    const h = Number($("v_ah").value), what = $("v_an").value.trim();
+    if (!(h > 0)) { toast("請填行政時數"); return; }
+    v.admin.push({ id: "a" + Date.now(), staff: visitStaff, hours: Math.round(h * 2) / 2, what });
+    track("try", "老師填行政時數");
+    save(); render(); toast("已記下行政時數");
+  };
+  document.querySelectorAll("[data-adel]").forEach(b => b.onclick = () => { v.admin = v.admin.filter(a => a.id !== b.dataset.adel); save(); render(); });
+  document.querySelectorAll("[data-nudge]").forEach(b => b.onclick = () => {
+    const [sid, st] = b.dataset.nudge.split("|");
+    const d = vDuties().find(x => x.s.id === sid && x.m.id === st);
+    track("try", "複製未回報提醒");
+    copyText(vNudgeText(d)).then(() => toast("已複製提醒，可以貼到 LINE 了"));
+  });
+}
+
+// 老師手機看到的樣子
+function vTeacherHTML() {
+  const v = data.visit;
+  const mine = vDuties().filter(d => d.m.id === visitStaff);
+  const m = vMonth(visitStaff);
+  const cards = mine.map(({ s, m: me, log }) => {
+    const key = vKey(s.id, visitStaff), lead = me.role === "主教";
+    let body;
+    if (!log || !log.inAt) {
+      body = `
+        <label class="btn primary" style="display:block;text-align:center;margin-top:10px">📷 到園所了，打卡拍照
+          <input type="file" accept="image/*" capture="environment" data-shot="${esc(s.id)}" hidden></label>
+        <button class="btn" data-fake="${esc(s.id)}" style="width:100%;margin-top:6px">沒有相機？用示意照片打卡</button>`;
+    } else {
+      const shot = visitPhotos[key]
+        ? `<img src="${visitPhotos[key]}" alt="打卡照片" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`
+        : `<span class="pill gray">📷 已拍照</span>`;
+      const stamp = `<div class="row" style="margin-top:10px"><span class="green"><b>✅ 已打卡 ${esc(log.inAt)}</b></span>${shot}</div>`;
+      if (log.done && visitEdit !== key) {
+        body = stamp + `
+          <div class="rule" style="justify-content:space-between">
+            <span>${lead ? `實到 <b>${log.actual}</b>／${s.expect} 人${log.makeup ? `・補課 ${log.makeup} 人` : ""}・主題：${esc(log.topic || "")}` : "助教已回報"}${log.note ? `<br><span class="hint">備註：${esc(log.note)}</span>` : ""}</span>
+            <button class="btn" data-redo="${esc(s.id)}">修改</button>
+          </div>`;
+      } else {
+        body = stamp + `
+          <div class="form">
+            ${lead ? `
+            <label>實到人數（應到 ${s.expect} 人）<input id="v_actual_${esc(s.id)}" type="number" min="0" inputmode="numeric" value="${log.done ? log.actual : ""}"></label>
+            <label>當日補課人數（沒有免填）<input id="v_makeup_${esc(s.id)}" type="number" min="0" inputmode="numeric" value="${log.done && log.makeup ? log.makeup : ""}"></label>
+            <label class="full">課程主題<input id="v_topic_${esc(s.id)}" value="${esc(log.done ? log.topic || "" : "")}"></label>` : `
+            <div class="full hint">助教不用填人數，確認有到就好。</div>`}
+            <label class="full">特殊情況（沒有免填）<input id="v_note_${esc(s.id)}" value="${esc(log.note || "")}"></label>
+          </div>
+          <button class="btn primary" data-report="${esc(s.id)}" style="width:100%;margin-top:10px">下課了，送出回報</button>`;
+      }
+    }
+    return `
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="name">${esc(s.slot)}</div>
+            <div class="meta">${esc(vVenue(s.venue).name)}・${esc(s.type)}</div>
+          </div>
+          <span class="pill ${lead ? "paid" : "gray"}">${esc(me.role)}</span>
+        </div>
+        ${body}
+      </div>`;
+  }).join("");
+  const adminList = v.admin.filter(a => a.staff === visitStaff);
+  return `
+    <div class="card">
+      <b>我是</b>
+      <select id="vWho" style="width:100%;margin:10px 0 4px">
+        ${v.staff.map(s => `<option value="${esc(s.id)}" ${s.id === visitStaff ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
+      </select>
+      <div class="hint">Demo 才需要選。正式版老師登入後只會看到自己的課，別人不能代填。</div>
+    </div>
+    <div class="hint" style="margin:0 2px 8px">今天的課（${mine.length} 堂）</div>
+    ${cards || `<div class="card hint">今天沒有排課。</div>`}
+    <div class="card">
+      <b>行政工作</b>
+      <div class="hint">不用再把時間寫在意見欄，直接填時數，月底自動加總。</div>
+      <div class="form">
+        <label>時數（小時）<input id="v_ah" type="number" min="0" step="0.5" inputmode="decimal"></label>
+        <label>做了什麼<input id="v_an" placeholder="例如：備料、教案整理"></label>
+      </div>
+      <button class="btn dark" id="vAdminAdd" style="width:100%;margin-top:10px">記下行政時數</button>
+      ${adminList.map(a => `
+        <div class="row" style="margin-top:8px;font-size:14px">
+          <span>今天・${a.hours} 小時${a.what ? "・" + esc(a.what) : ""}</span>
+          <button class="btn del" data-adel="${esc(a.id)}">刪除</button>
+        </div>`).join("")}
+    </div>
+    <div class="card">
+      <b>我這個月的紀錄</b>
+      <div class="grid" style="margin:10px 0 0">
+        <div class="kpi"><div class="label">主教</div><div class="num blue">${m.lead} <span style="font-size:14px">時段</span></div></div>
+        <div class="kpi"><div class="label">助教</div><div class="num blue">${m.assist} <span style="font-size:14px">時段</span></div></div>
+      </div>
+      <div class="total"><span>行政</span><b>${m.admin} 小時</b></div>
+      <div class="hint" style="margin-top:6px">老師自己隨時看得到，月底前就能先核對，不用等薪資出來才發現少算。</div>
+    </div>
+    <div class="hint" style="margin:0 2px">Demo 拍的照片只留在你這支手機的畫面上，不會上傳。正式版會存進教室自己的雲端硬碟。</div>`;
+}
+
+// 老闆後台看到的樣子
+function vBossHTML() {
+  const v = data.visit, all = vDuties();
+  const inN = all.filter(d => d.log && d.log.inAt).length;
+  const doneN = all.filter(d => d.log && d.log.done).length;
+  const todo = all.filter(d => !(d.log && d.log.done));
+  const done = all.filter(d => d.log && d.log.done);
+  return `
+    <div class="grid">
+      <div class="kpi"><div class="label">今天應到班</div><div class="num">${all.length} <span style="font-size:14px">人次</span></div></div>
+      <div class="kpi"><div class="label">已打卡</div><div class="num green">${inN}</div></div>
+      <div class="kpi"><div class="label">已回報</div><div class="num green">${doneN}</div></div>
+      <div class="kpi"><div class="label">還沒回報</div><div class="num ${todo.length ? "red" : "green"}">${todo.length}</div></div>
+    </div>
+    <div class="card">
+      <b>還沒回報的人</b>
+      <div class="hint">當天就看得到，不用等月底對不上才發現。</div>
+      ${todo.length ? todo.map(d => `
+        <div class="row" style="margin-top:10px">
+          <div>
+            <div class="name">${esc(vStaff(d.m.id).name)}　<span class="pill gray">${esc(d.m.role)}</span></div>
+            <div class="meta">${esc(d.s.slot)}・${esc(vVenue(d.s.venue).name)}</div>
+            <span class="pill ${d.log && d.log.inAt ? "gray" : "unpaid"}">${d.log && d.log.inAt ? `已打卡 ${esc(d.log.inAt)}・未回報` : "未打卡"}</span>
+          </div>
+          <button class="btn copy" data-nudge="${esc(vKey(d.s.id, d.m.id))}">複製提醒</button>
+        </div>`).join("") : `<div class="meta" style="margin-top:8px">今天全部回報完成 🎉</div>`}
+    </div>
+    <div class="card">
+      <b>今天已回報</b>
+      ${done.length ? `
+      <table style="margin-top:6px">
+        <tr><th>老師／園所</th><th>打卡</th><th>實到</th></tr>
+        ${done.map(d => `
+        <tr>
+          <td>${esc(vStaff(d.m.id).name)}（${esc(d.m.role)}）<br><span class="hint">${esc(d.s.slot)}・${esc(vVenue(d.s.venue).name)}</span></td>
+          <td>${esc(d.log.inAt)} 📷</td>
+          <td>${d.m.role === "主教" ? `${d.log.actual}／${d.s.expect}` : "—"}</td>
+        </tr>`).join("")}
+      </table>` : `<div class="meta" style="margin-top:8px">還沒有人回報。</div>`}
+    </div>
+    <div class="card">
+      <b>本月時段彙總</b>
+      <div class="hint">依打卡與回報自動加總，主教、助教、行政分開算。</div>
+      <table style="margin-top:6px">
+        <tr><th>老師</th><th>主教時段</th><th>助教時段</th><th>行政時數</th></tr>
+        ${v.staff.map(s => { const m = vMonth(s.id); return `
+        <tr><td>${esc(s.name)}</td><td>${m.lead}</td><td>${m.assist}</td><td>${m.admin}</td></tr>`; }).join("")}
+      </table>
+      <div class="hint" style="margin-top:8px">每個時段、每小時算多少，正式版照教室自己的規則設定。</div>
+    </div>
+    <div class="card">
+      <b>園所名單</b>
+      <div class="hint">固定名單由老闆維護，老師不用手打，同一間園所不會出現好幾種寫法。</div>
+      ${v.venues.map(x => `<div class="meta" style="margin-top:6px">・${esc(x.name)}</div>`).join("")}
+    </div>`;
 }
 
 // ===== 6 步導覽 =====
@@ -1208,6 +1478,7 @@ function render() {
   if (tab === "signup") renderSignup();
   else if (tab === "line") renderLine();
   else if (tab === "attend") renderAttend();
+  else if (tab === "checkin") renderCheckin();
   else if (tab === "pay") renderPay();
   else if (tab === "teacher") renderTeacher();
   else if (tab === "admin") renderAdmin();
@@ -1215,21 +1486,22 @@ function render() {
 }
 
 document.querySelectorAll(".tab").forEach(t => {
-  t.onclick = () => { tab = t.dataset.tab; track("tab", t.textContent); editing = null; presetCourse = null; signupDone = null; render(); };
+  t.onclick = () => { tab = t.dataset.tab; track("tab", t.textContent); editing = null; presetCourse = null; signupDone = null; visitEdit = null; render(); };
 });
 $("resetBtn").onclick = () => {
   if (!confirm("要把所有資料恢復成範例嗎？")) return;
   data = JSON.parse(JSON.stringify(SAMPLE));
   track("try", "重置範例");
   courseId = data.courses[0].id;
-  editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null;
+  editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null; visitEdit = null;
+  Object.keys(visitPhotos).forEach(k => { URL.revokeObjectURL(visitPhotos[k]); delete visitPhotos[k]; });
   save(); render(); toast("已恢復範例資料");
 };
 
 $("tourBtn").onclick = startTour;
 
 // 網址後面加 #attend、#pay… 可以直接打開那一頁（LINE 傳「點名」的連結就是用這個）
-const TABS = ["signup", "line", "attend", "pay", "teacher", "report", "admin"];
+const TABS = ["signup", "line", "attend", "checkin", "pay", "teacher", "report", "admin"];
 const hashTab = location.hash.slice(1);
 if (TABS.includes(hashTab)) tab = hashTab;
 
