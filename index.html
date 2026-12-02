@@ -345,6 +345,11 @@ async function checkCode(code) {
   finally { clearTimeout(timer); }
 }
 function lockDemo() {
+  evq.length = 0;                                       // 無效代號：還沒送出的紀錄丟掉
+  if (tourStep >= 0) {                                  // 導覽播到一半也收掉
+    tourStep = -1;
+    $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "none";
+  }
   demoCode = null;
   try { localStorage.removeItem(CODE_KEY); } catch (e) {}
   document.body.classList.add("locked");
@@ -367,17 +372,9 @@ async function initAccess() {
   try { saved = localStorage.getItem(CODE_KEY) || ""; } catch (e) {}
   if (!code) code = saved;
   if (!code) { lockDemo(); return; }
-  // 這支手機之前驗證過的代號：馬上打開，背景再確認一次（不用等 Apps Script）
-  if (code === saved) {
-    unlockDemo(code, fromLink ? "點連結進來" : "回訪");
-    if (await checkCode(code) === false) lockDemo();
-    return;
-  }
-  // 第一次用這個代號：先鎖住，等確認
-  document.body.classList.add("locked");
-  const ok = await checkCode(code);
-  if (ok === false) lockDemo();
-  else unlockDemo(code, "點連結進來");                  // true，或連不上（不擋人）
+  // 有代號就馬上打開，背景再向 Apps Script 確認（不讓人等）；確認是無效代號才鎖住
+  unlockDemo(code, code === saved && !fromLink ? "回訪" : "點連結進來");
+  if (await checkCode(code) === false) lockDemo();
 }
 
 // ===== LINE 訊息內容（點名、收費、結算、LINE 預覽共用） =====
