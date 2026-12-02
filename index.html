@@ -148,6 +148,67 @@
   .todo-row:last-child{border-bottom:none}
   .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
   .dashcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  /* 傳統管理系統外觀：方正、灰階、有格線，不用彩色卡片 */
+  body.erp{--main:#2f5d8a;--main-dark:#243342;--main-soft:#e8eef5;--bg:#eceef1;--line:#c5cad2;--text:#1f2328;--muted:#5f6670;font-size:13px;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",Arial,sans-serif}
+  body.erp header{background:#243342;padding:8px 16px 0}
+  body.erp header h1{font-size:15px;font-weight:600}
+  body.erp .badge{background:transparent;color:#c9d3dd;border:1px solid #6b7a89;border-radius:2px;font-weight:400;font-size:11px}
+  body.erp .reset{border-radius:2px;border-color:#6b7a89;color:#dfe6ec}
+  body.erp .tabs{gap:2px;margin-top:8px}
+  body.erp .tab{border-radius:2px 2px 0 0;background:#34475a;color:#c9d3dd;font-weight:400;padding:7px 10px}
+  body.erp .tab.active{background:var(--bg);color:var(--text);font-weight:600}
+  body.erp main{padding:12px 16px}
+  body.erp .notice{background:#fbf8e8;border:1px solid #ddd3a0;border-radius:2px;color:#5c5326;font-size:12px;padding:6px 10px;margin-bottom:10px}
+  body.erp .side{background:#fff;border:1px solid var(--line);border-radius:2px;padding:0}
+  body.erp .sidebrand{color:var(--text);background:#f3f5f7;border-bottom:1px solid var(--line);margin:0;padding:8px 10px;font-size:13px}
+  body.erp .sidebrand span{color:var(--muted)}
+  body.erp .navgroup{color:var(--muted);background:#f3f5f7;border-top:1px solid var(--line);border-bottom:1px solid var(--line);letter-spacing:0;font-weight:600;padding:5px 10px;margin-top:0}
+  body.erp .navitem{color:var(--text);border-radius:0;padding:7px 10px 7px 18px;font-size:13px;border-left:3px solid transparent}
+  body.erp .navitem:hover{background:#f0f3f6;color:var(--text)}
+  body.erp .navitem.active{background:var(--main-soft);color:var(--main);font-weight:600;border-left-color:var(--main)}
+  body.erp .pagehead{border:none;border-bottom:2px solid var(--main);border-radius:0;background:transparent;padding:2px 0 6px;margin-bottom:10px}
+  body.erp .pagehead b{font-size:15px}
+  body.erp .card,body.erp .kpi{border-radius:2px;box-shadow:none;padding:10px;margin-bottom:10px}
+  body.erp .grid{gap:0;border:1px solid var(--line);background:#fff;margin-bottom:10px}
+  body.erp .grid .kpi{border:none;border-right:1px solid var(--line);margin:0;padding:8px 10px}
+  body.erp .grid .kpi:last-child{border-right:none}
+  body.erp .kpi .label{font-size:12px}
+  body.erp .kpi .num{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  body.erp .blue{color:var(--text)}
+  body.erp .btn{border-radius:2px;border-color:#aeb5bf;background:#f6f7f9;color:var(--text);font-weight:400;padding:5px 10px;font-size:12px}
+  body.erp .btn:hover{background:#eceff3}
+  body.erp .btn.primary,body.erp .btn.dark,body.erp .btn.on,body.erp .filters .btn.on{background:var(--main);border-color:var(--main);color:#fff}
+  body.erp .btn.copy{background:#f6f7f9;border-color:#aeb5bf;color:var(--text)}
+  body.erp .btn.del,body.erp .btn.mark{background:#fff;color:#a12626;border-color:#d3a5a5}
+  body.erp .pill{background:transparent!important;padding:0;border-radius:0;font-weight:600;font-size:12px}
+  body.erp .pill::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;background:currentColor;vertical-align:1px}
+  body.erp .name{font-size:13px;font-weight:600}
+  body.erp .meta,body.erp .hint{font-size:12px}
+  body.erp select,body.erp input{border-radius:2px;border-color:#aeb5bf;font-size:13px;padding:6px 8px}
+  body.erp .form label{font-size:12px}
+  body.erp .rule{border-radius:2px;background:#f3f5f7;font-size:13px}
+  body.erp .planrow input{font-size:13px;padding:6px 8px;border-radius:2px}
+  body.erp .gridtable{border-radius:0;border:none}
+  body.erp table{border-collapse:collapse}
+  body.erp th{background:#e6eaef;color:var(--text);font-weight:600;font-size:12px;padding:6px 8px;border:1px solid var(--line)}
+  body.erp td{padding:6px 8px;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+  body.erp tr:nth-child(odd) td{background:#fff}
+  body.erp tr:hover td{background:#f4f7fa}
+  body.erp #view > .card.row{padding:6px 10px}
+  body.erp #view > .card.row:nth-child(even){background:#fff}
+  body.erp #view > .card:not(.row) + .card.row{border-radius:0}
+  body.erp #view > .card.row:last-child{border-radius:0}
+  body.erp .todo-row{padding:6px 0}
+  body.erp .dot{border-radius:0;width:7px;height:7px}
+  body.erp .daytitle{color:var(--text)}
+  body.erp .total{font-size:13px}
+  @media (max-width:860px){
+    body.erp .side{background:#fff;padding:0;gap:0;border-radius:2px}
+    body.erp .navitem{border-left:none;border-bottom:3px solid transparent;padding:8px 10px}
+    body.erp .navitem.active{border-bottom-color:var(--main)}
+    body.erp .grid .kpi:nth-child(2n){border-right:none}
+    body.erp .grid .kpi:nth-child(n+3){border-top:1px solid var(--line)}
+  }
   @media (max-width:860px){
     body.erp .shell{display:block}
     body.erp .side{position:static;display:flex;gap:4px;overflow-x:auto;padding:6px;margin-bottom:12px;scrollbar-width:none}
@@ -190,7 +251,7 @@
       <button class="tab" data-tab="line">LINE 通知</button>
       <button class="tab" data-tab="attend">今日點名</button>
       <button class="tab" data-tab="checkin">老師打卡</button>
-      <button class="tab" data-tab="dash">🖥 老闆後台</button>
+      <button class="tab" data-tab="dash">老闆後台</button>
     </div>
   </div>
 </header>
@@ -208,17 +269,17 @@
   <div class="shell">
     <nav class="side" id="side">
       <div class="sidebrand">範例教室<span>管理後台</span></div>
-      <button class="navitem" data-tab="dash">📊 總覽</button>
+      <button class="navitem" data-tab="dash">總覽</button>
       <div class="navgroup">老師管理</div>
-      <button class="navitem" data-tab="b_today">✅ 到班與回報</button>
-      <button class="navitem" data-tab="b_sched">🗓 排班管理</button>
-      <button class="navitem" data-tab="b_sum">📈 時段彙總與角色</button>
-      <button class="navitem" data-tab="teacher">💰 老師結算</button>
+      <button class="navitem" data-tab="b_today">到班與回報</button>
+      <button class="navitem" data-tab="b_sched">排班管理</button>
+      <button class="navitem" data-tab="b_sum">時段彙總與角色</button>
+      <button class="navitem" data-tab="teacher">老師結算</button>
       <div class="navgroup">學員管理</div>
-      <button class="navitem" data-tab="pay">🧾 學生收費</button>
+      <button class="navitem" data-tab="pay">學生收費</button>
       <div class="navgroup">報表與設定</div>
-      <button class="navitem" data-tab="report">📑 月報表</button>
-      <button class="navitem" data-tab="admin">⚙️ 基本資料</button>
+      <button class="navitem" data-tab="report">月報表</button>
+      <button class="navitem" data-tab="admin">基本資料</button>
     </nav>
     <section id="view"></section>
   </div>
@@ -911,8 +972,8 @@ function vPlanHTML(s, st, log) {
     </div>`;
 }
 const planLine = (d) => d.log && d.log.plan
-  ? `<div class="meta">📝 要做：${esc(d.log.plan)}</div>`
-  : `<div class="meta" style="color:var(--warn)">📝 還沒填要做什麼</div>`;
+  ? `<div class="meta">預計：${esc(d.log.plan)}</div>`
+  : `<div class="meta" style="color:var(--warn)">尚未填寫預計內容</div>`;
 // 某位老師這個月的累計：主教時段、助教時段、行政時數（今天已回報的才算進去）
 function vMonth(st) {
   const b = data.visit.base[st] || { lead: 0, assist: 0, admin: 0 };
@@ -959,7 +1020,7 @@ function renderCheckin() {
   const v = data.visit;
   if (!vStaff(visitStaff)) visitStaff = v.staff[0].id;
   const head = `
-    <div class="card hint">📱 這一頁用來取代「下課後填表單」。老師是到外面的園所上課：<b>到了按打卡拍照，下課在同一堂補上人數</b>。這是老師手機上看到的畫面；老闆排班、看回報在「🖥 老闆後台」。</div>
+    <div class="card hint">📱 這一頁用來取代「下課後填表單」。老師是到外面的園所上課：<b>到了按打卡拍照，下課在同一堂補上人數</b>。這是老師手機上看到的畫面；老闆排班、看回報在「老闆後台」。</div>
     <div class="card">
       <div class="subtabs" style="margin-top:0">
         ${[["today", "今天"], ["shifts", "班表"], ["mine", "我的紀錄"]]
@@ -1306,13 +1367,13 @@ function renderDash() {
   const unsettled = data.teachers.filter(t => !t.settled).length;
   const noPlan = vDuties("all").filter(d => !(d.log && d.log.plan) && !(d.log && d.log.done)).length;
   const todos = [
-    [needSub, "#dc2626", `${needSub} 堂有老師請假，還沒有人代課`, "b_sched", "去指定代課"],
-    [openN, "#d97706", `${openN} 個開放報名的缺還沒有人報`, "b_sched", "看排班"],
-    [notDone, "#d97706", `今天還有 ${notDone} 人次沒回報`, "b_today", "看到班回報"],
-    [noPlan, "#64748b", `${noPlan} 人次還沒填要做什麼`, "b_sched", "看排班"],
-    [unpaid.length, "#dc2626", `${unpaid.length} 位學員尚未繳費（${money(unpaidSum)}）`, "pay", "去催繳"],
-    [waitN, "#64748b", `${waitN} 位學員在候補名單`, "admin", "看學員"],
-    [unsettled, "#d97706", `${unsettled} 位老師本月還沒結算付款`, "teacher", "去結算"]
+    [needSub, "#dc2626", `${needSub} 堂有老師請假，還沒有人代課`, "b_sched", "指定代課"],
+    [openN, "#d97706", `${openN} 個開放報名的缺還沒有人報`, "b_sched", "查看"],
+    [notDone, "#d97706", `今天還有 ${notDone} 人次沒回報`, "b_today", "查看"],
+    [noPlan, "#64748b", `${noPlan} 人次尚未填寫預計內容`, "b_sched", "查看"],
+    [unpaid.length, "#dc2626", `${unpaid.length} 位學員尚未繳費（${money(unpaidSum)}）`, "pay", "催繳"],
+    [waitN, "#64748b", `${waitN} 位學員在候補名單`, "admin", "查看"],
+    [unsettled, "#d97706", `${unsettled} 位老師本月還沒結算付款`, "teacher", "結算"]
   ].filter(t => t[0] > 0);
   const today = v.sessions.filter(s => (s.day || 0) === 0).sort((a, b) => a.slot.localeCompare(b.slot));
   $("view").innerHTML = `
@@ -1325,15 +1386,14 @@ function renderDash() {
     <div class="dashcols">
       <div class="card">
         <b>待辦事項</b>
-        <div class="hint">需要你處理的事會自動列在這裡，點右邊直接過去。</div>
         ${todos.map(t => `
         <div class="todo-row">
           <span><i class="dot" style="background:${t[1]}"></i>${esc(t[2])}</span>
-          <button class="btn" data-go="${t[3]}">${esc(t[4])} ›</button>
-        </div>`).join("") || `<div class="meta" style="margin-top:8px">目前沒有待辦事項 🎉</div>`}
+          <button class="btn" data-go="${t[3]}">${esc(t[4])}</button>
+        </div>`).join("") || `<div class="meta" style="margin-top:8px">目前沒有待辦事項。</div>`}
       </div>
       <div class="card">
-        <div class="row"><b>今天的班</b><button class="btn" data-go="b_today">看全部 ›</button></div>
+        <div class="row"><b>今天的班</b><button class="btn" data-go="b_today">查看明細</button></div>
         ${today.length ? `
         <div class="gridtable"><table>
           <tr><th>時段</th><th>地點</th><th>人員</th><th>狀態</th></tr>
@@ -1377,7 +1437,7 @@ function vBossHTML() {
             ${d.log && d.log.inAt ? `<div style="margin-top:6px">${photoThumbHTML(vKey(d.s.id, d.m.id), 48)}</div>` : ""}
           </div>
           <button class="btn copy" data-nudge="${esc(vKey(d.s.id, d.m.id))}">複製提醒</button>
-        </div>`).join("") : `<div class="meta" style="margin-top:8px">今天全部回報完成 🎉</div>`}
+        </div>`).join("") : `<div class="meta" style="margin-top:8px">今天全部回報完成。</div>`}
     </div>
     <div class="card">
       <b>今天已回報</b>
@@ -1386,7 +1446,7 @@ function vBossHTML() {
         <tr><th>老師／地點</th><th>打卡</th><th>實到</th></tr>
         ${done.map(d => `
         <tr>
-          <td>${esc(vStaff(d.m.id).name)}（${esc(d.m.role)}）<br><span class="hint">${esc(d.s.slot)}・${esc(vPlace(d.s))}</span>${d.log.plan ? `<br><span class="hint">📝 ${esc(d.log.plan)}</span>` : ""}</td>
+          <td>${esc(vStaff(d.m.id).name)}（${esc(d.m.role)}）<br><span class="hint">${esc(d.s.slot)}・${esc(vPlace(d.s))}</span>${d.log.plan ? `<br><span class="hint">預計：${esc(d.log.plan)}</span>` : ""}</td>
           <td>${esc(d.log.inAt)}<div style="margin-top:4px">${photoThumbHTML(vKey(d.s.id, d.m.id), 40)}</div></td>
           <td>${d.m.role === LEAD_ROLE ? `${d.log.actual}／${d.s.expect}` : "—"}</td>
         </tr>`).join("")}
@@ -1402,12 +1462,12 @@ function vBossSchedHTML() {
     const lack = (s.open || []).length + s.staff.filter(m => m.leave && !m.leave.covered).length;
     const people = s.staff.map(m => { const lg = vLog(s.id, m.id); return m.leave
       ? `<div class="meta" style="text-decoration:line-through">${esc(vStaff(m.id).name)}（${esc(m.role)}）請假</div>`
-      : `<div>${esc(vStaff(m.id).name)}（${esc(m.role)}）${m.subFor ? ` <span class="pill gray">代課</span>` : m.by === "self" ? ` <span class="pill gray">自己加的</span>` : m.by === "signup" ? ` <span class="pill gray">報名的</span>` : ""}${lg && lg.plan ? `<div class="meta">📝 ${esc(lg.plan)}</div>` : `<div class="meta" style="color:var(--warn)">還沒填要做什麼</div>`}</div>`; }).join("")
+      : `<div>${esc(vStaff(m.id).name)}（${esc(m.role)}）${m.subFor ? ` <span class="pill gray">代課</span>` : m.by === "self" ? ` <span class="pill gray">自己加的</span>` : m.by === "signup" ? ` <span class="pill gray">報名的</span>` : ""}${lg && lg.plan ? `<div class="meta">預計：${esc(lg.plan)}</div>` : `<div class="meta" style="color:var(--warn)">尚未填寫預計內容</div>`}</div>`; }).join("")
       + (s.open || []).map(o => `<div class="meta">${esc(o.role)}：還沒有人報</div>`).join("");
     return `
         <tr>
           <td style="white-space:nowrap"><b>${esc(dayLabel(s.day || 0))}</b><div class="meta">${esc(s.slot)}</div></td>
-          <td>📍 ${esc(vPlace(s))}<div class="meta">${esc(s.type)}${s.todo ? `<br>📌 ${esc(s.todo)}` : ""}</div></td>
+          <td>${esc(vPlace(s))}<div class="meta">${esc(s.type)}${s.todo ? `<br>交辦：${esc(s.todo)}` : ""}</div></td>
           <td>${people || `<span class="meta">—</span>`}</td>
           <td style="white-space:nowrap"><span class="pill ${lack ? "unpaid" : "paid"}">${lack ? `缺 ${lack} 人` : "已排滿"}</span></td>
           <td><button class="btn del" type="button" data-sdel="${esc(s.id)}">刪除</button></td>
