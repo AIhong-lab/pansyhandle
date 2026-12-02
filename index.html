@@ -95,7 +95,7 @@
   #tourHole{display:none;position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(17,24,39,.6);outline:3px solid #fbbf24;pointer-events:none;transition:all .25s}
   #tourTip{display:none;position:fixed;z-index:92;left:12px;right:12px;max-width:440px;margin:0 auto;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
   .tour-step{font-size:12px;font-weight:700;color:var(--main);margin-bottom:2px}
-  @media (max-width:480px){.grid{grid-template-columns:1fr}.tab{font-size:13px}.form{grid-template-columns:1fr}}
+  @media (max-width:480px){.grid{grid-template-columns:1fr}.tab{font-size:13px}.form{grid-template-columns:1fr}.grid.g2{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -105,7 +105,7 @@
     <div class="top">
       <div>
         <h1>範例教室 <span class="badge">Demo 展示版</span></h1>
-        <div class="sub">課程點名 × 老師打卡回報 × 學生收費 × 老師結算 × 月報表</div>
+        <div class="sub">課程點名 × 學生收費 × 老師結算 × 月報表</div>
       </div>
       <div class="hbtns">
         <button class="reset" id="tourBtn">▶ 6 步導覽</button>
@@ -353,6 +353,8 @@ async function initAccess() {
 
 // ===== LINE 訊息內容（點名、收費、結算、LINE 預覽共用） =====
 const SITE_URL = location.origin + location.pathname;
+// 訊息裡的連結：有專屬試玩代號就帶上，點開才不會被鎖住
+const siteLink = (hash) => SITE_URL + (demoCode ? "?r=" + encodeURIComponent(demoCode) : "") + "#" + hash;
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSclbTg23wJyzxN9H2t7mrpcQpN9sCR-cKXeAkhSrV3z4k4-qbBjusyXH82xGBnf8qPWr_19qzzwQhU/pubhtml";
 const BANK = "範例銀行（000）帳號 0000-1234-5678（示範用）";
 function remindText(r) {
@@ -391,7 +393,7 @@ function beforeClassText(r) {
 function rollText() {
   const c = courseOf(courseId) || data.courses[0];
   if (!c) return "目前沒有課程，請先到後台新增。";
-  return `老師好！今天要點名的課程：\n${c.name}（${c.time}）共 ${recordsOf(c.id).length} 位學員\n👇 點這裡直接打開點名頁\n${SITE_URL}#attend`;
+  return `老師好！今天要點名的課程：\n${c.name}（${c.time}）共 ${recordsOf(c.id).length} 位學員\n👇 點這裡直接打開點名頁\n${siteLink("attend")}`;
 }
 
 // ===== 畫面：我要報名（學員／家長端） =====
@@ -657,6 +659,7 @@ const vLog = (sid, st) => data.visit.logs.find(l => l.session === sid && l.staff
 const vKey = (sid, st) => sid + "|" + st;
 const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 const num = (v) => Math.max(Math.floor(Number(v) || 0), 0);
+const todayMD = () => { const d = new Date(); return (d.getMonth() + 1) + "/" + d.getDate(); };
 
 // 今天每一筆「哪一堂＋哪位老師」
 function vDuties() {
@@ -669,7 +672,9 @@ function vMonth(st) {
   const b = data.visit.base[st] || { lead: 0, assist: 0, admin: 0 };
   const r = { lead: b.lead, assist: b.assist, admin: b.admin };
   vDuties().forEach(d => { if (d.m.id === st && d.log && d.log.done) r[d.m.role === "主教" ? "lead" : "assist"]++; });
-  data.visit.admin.forEach(a => { if (a.staff === st) r.admin += Number(a.hours) || 0; });
+  const d = new Date(), ym = d.getFullYear() + "-" + (d.getMonth() + 1);
+  data.visit.admin.forEach(a => { if (a.staff === st && (!a.ym || a.ym === ym)) r.admin += Number(a.hours) || 0; });
+  r.admin = Math.round(r.admin * 100) / 100;
   return r;
 }
 function vCheckin(sid, st, file) {
@@ -683,7 +688,7 @@ function vCheckin(sid, st, file) {
 function vNudgeText(d) {
   return `${vStaff(d.m.id).name} 您好，今天 ${d.s.slot}「${vVenue(d.s.venue).name}」的課` +
     (d.log && d.log.inAt ? "已打卡，但還沒填課後回報" : "還沒打卡，也還沒回報") +
-    `，麻煩打開打卡頁補上，謝謝！\n${SITE_URL}#checkin`;
+    `，麻煩打開打卡頁補上，謝謝！\n${siteLink("checkin")}`;
 }
 
 function renderCheckin() {
@@ -700,7 +705,7 @@ function renderCheckin() {
     </div>`;
   $("view").innerHTML = head + (visitView === "teacher" ? vTeacherHTML() : vBossHTML());
 
-  document.querySelectorAll("[data-vview]").forEach(b => b.onclick = () => { visitView = b.dataset.vview; visitEdit = null; track("try", "老師打卡：" + b.textContent); render(); });
+  document.querySelectorAll("[data-vview]").forEach(b => b.onclick = () => { visitView = b.dataset.vview; visitEdit = null; track("tab", "老師打卡：" + b.textContent); render(); });
   if ($("vWho")) $("vWho").onchange = (e) => { visitStaff = e.target.value; visitEdit = null; render(); };
   document.querySelectorAll("[data-shot]").forEach(i => i.onchange = () => { if (i.files && i.files[0]) vCheckin(i.dataset.shot, visitStaff, i.files[0]); });
   document.querySelectorAll("[data-fake]").forEach(b => b.onclick = () => vCheckin(b.dataset.fake, visitStaff, null));
@@ -722,7 +727,9 @@ function renderCheckin() {
   if ($("vAdminAdd")) $("vAdminAdd").onclick = () => {
     const h = Number($("v_ah").value), what = $("v_an").value.trim();
     if (!(h > 0)) { toast("請填行政時數"); return; }
-    v.admin.push({ id: "a" + Date.now(), staff: visitStaff, hours: Math.round(h * 2) / 2, what });
+    const d = new Date();
+    v.admin.push({ id: "a" + Date.now(), staff: visitStaff, hours: Math.round(h * 100) / 100, what,
+      date: (d.getMonth() + 1) + "/" + d.getDate(), ym: d.getFullYear() + "-" + (d.getMonth() + 1) });
     track("try", "老師填行政時數");
     save(); render(); toast("已記下行政時數");
   };
@@ -799,13 +806,13 @@ function vTeacherHTML() {
       <b>行政工作</b>
       <div class="hint">不用再把時間寫在意見欄，直接填時數，月底自動加總。</div>
       <div class="form">
-        <label>時數（小時）<input id="v_ah" type="number" min="0" step="0.5" inputmode="decimal"></label>
+        <label>時數（小時）<input id="v_ah" type="number" min="0" step="any" inputmode="decimal"></label>
         <label>做了什麼<input id="v_an" placeholder="例如：備料、教案整理"></label>
       </div>
       <button class="btn dark" id="vAdminAdd" style="width:100%;margin-top:10px">記下行政時數</button>
       ${adminList.map(a => `
         <div class="row" style="margin-top:8px;font-size:14px">
-          <span>今天・${a.hours} 小時${a.what ? "・" + esc(a.what) : ""}</span>
+          <span>${esc(a.date === todayMD() ? "今天" : (a.date || "今天"))}・${a.hours} 小時${a.what ? "・" + esc(a.what) : ""}</span>
           <button class="btn del" data-adel="${esc(a.id)}">刪除</button>
         </div>`).join("")}
     </div>
@@ -829,7 +836,7 @@ function vBossHTML() {
   const todo = all.filter(d => !(d.log && d.log.done));
   const done = all.filter(d => d.log && d.log.done);
   return `
-    <div class="grid">
+    <div class="grid g2">
       <div class="kpi"><div class="label">今天應到班</div><div class="num">${all.length} <span style="font-size:14px">人次</span></div></div>
       <div class="kpi"><div class="label">已打卡</div><div class="num green">${inN}</div></div>
       <div class="kpi"><div class="label">已回報</div><div class="num green">${doneN}</div></div>
