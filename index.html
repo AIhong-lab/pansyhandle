@@ -106,6 +106,10 @@
   .noticeitem{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
   .noticeitem:last-child{border-bottom:none}
   .nextcard{border:2px solid var(--main)}
+  .seg{display:flex;gap:6px;margin-top:8px}
+  .seg .btn{flex:1;padding:8px 4px}
+  .seg .btn.picked{font-weight:800;box-shadow:inset 0 0 0 2px currentColor}
+  .seg .btn.segclear{flex:0 0 auto;color:var(--muted)}
   .daytitle{font-weight:700;font-size:14px;color:var(--main);margin:14px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
   .hbtns{display:flex;flex-direction:column;gap:6px}
   .pick{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer}
@@ -568,6 +572,7 @@ function lockDemo() {
   document.body.classList.add("locked");
   $("trackNote").style.display = "none";
   $("lockBar").style.display = "block";
+  tab = "home"; render();                               // 鎖住時只顯示公開首頁
 }
 // 鎖住時輸入試玩帳號登入
 async function loginDemo() {
@@ -588,6 +593,8 @@ function unlockDemo(code, how) {
   $("lockBar").style.display = "none";
   $("trackNote").style.display = "block";
   track("open", how + "｜" + (innerWidth < 600 ? "手機" : "電腦"));
+  if (!canOpen(role(), tab)) tab = homeOf(role());      // 解鎖後回到這個身分自己的首頁
+  render();
   syncPull();
   maybeAutoTour();
 }
@@ -2224,7 +2231,7 @@ const TOUR = [
   { tab: "line", get: () => document.querySelector(".phone"), title: "LINE 自動通知（選配）",
     text: "加選後，報名成功、上課前一天、還沒繳費，系統自動用 LINE 通知；回覆「請假」也會自動登記。沒有加選，也可以一鍵複製訊息自己貼。" },
   { tab: "attend", get: () => { const b = document.querySelector("[data-status]"); return b ? b.closest(".card") : $("view"); }, title: "上課一鍵點名",
-    text: "上課時手機點一下就點名：出席 → 遲到 → 請假。按「全部出席」更快。" },
+    text: "上課時手機點一下就點名：每位學員直接點出席、遲到或請假。按「全部出席」更快。" },
   { tab: "pay", get: () => document.querySelector("#view .grid"), title: "誰繳了一目了然",
     text: "已收、待收馬上算好。沒繳的人按「複製催繳」，訊息直接貼到 LINE。" },
   { tab: "teacher", get: () => { const b = document.querySelector("[data-slip]"); return b ? b.closest(".card") : $("view"); }, title: "老師拆帳自動算",
@@ -2307,7 +2314,7 @@ function renderAttend() {
       <select id="courseSel">${options}</select>
       <div class="meta" style="margin-bottom:8px">授課老師：${esc(teacherOf(c.teacher).name)}・${seatText(c)}</div>
       <div class="row">
-        <span class="hint">點學員右邊的按鈕切換：未點名 → 出席 → 遲到 → 請假</span>
+        <span class="hint">每位學員直接點「出席／遲到／請假」；點錯了按「清除」。</span>
         <div class="actions">
           <button class="btn" id="goAdd">＋新增學員</button>
           <button class="btn primary" id="allPresent">全部出席</button>
@@ -2319,14 +2326,20 @@ function renderAttend() {
   list.forEach(r => {
     const s = STATUS[r.status];
     html += `
-      <div class="card row">
-        <div>
-          <div class="name">${esc(r.name)}
-            <span class="pill ${r.paid ? "paid" : "unpaid"}">${r.paid ? "已繳" : "未繳"} ${money(c.fee)}</span>
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="name">${esc(r.name)}
+              <span class="pill ${r.paid ? "paid" : "unpaid"}">${r.paid ? "已繳" : "未繳"} ${money(c.fee)}</span>
+            </div>
+            <div class="meta">${esc(r.phone)}${r.note ? "・" + esc(r.note) : ""}</div>
           </div>
-          <div class="meta">${esc(r.phone)}${r.note ? "・" + esc(r.note) : ""}</div>
+          <span class="pill ${r.status === "none" ? "gray" : ""} ${s.cls}" style="border-radius:99px;padding:2px 8px">${s.text}</span>
         </div>
-        <button class="btn status ${s.cls}" data-status="${r.id}">${s.text}</button>
+        <div class="seg">
+          ${["present", "late", "leave"].map(k => `<button class="btn ${r.status === k ? STATUS[k].cls + " picked" : ""}" data-status="${r.id}|${k}">${STATUS[k].text}</button>`).join("")}
+          ${r.status === "none" ? "" : `<button class="btn segclear" data-status="${r.id}|none">清除</button>`}
+        </div>
       </div>`;
   });
   $("view").innerHTML = html;
@@ -2343,8 +2356,10 @@ function renderAttend() {
   };
   document.querySelectorAll("[data-status]").forEach(b => {
     b.onclick = () => {
-      const r = data.records.find(x => x.id === b.dataset.status);
-      r.status = NEXT[r.status];
+      const [rid, st] = b.dataset.status.split("|");
+      const r = data.records.find(x => x.id === rid);
+      if (r.status === st) return;                       // 再點一次同一個狀態不會變，避免誤點
+      r.status = st;
       track("try", "點名");
       save(); render();
     };
@@ -2820,6 +2835,7 @@ let who = null;              // 目前登入的人：{ role: "teacher" | "boss",
 let returnTo = null;         // 登入後要回去的頁面（例如從 LINE 連結點進來）
 try { who = JSON.parse(localStorage.getItem(WHO_KEY) || "null"); } catch (e) {}
 const role = () => {
+  if (document.body.classList.contains("locked")) return "pub";   // 還沒輸入試玩帳號：一律當訪客，不顯示上次登入的畫面
   if (who && who.role === "teacher" && !data.teachers.some(t => t.id === who.id)) who = null;
   return who ? who.role : "pub";
 };
@@ -3066,7 +3082,9 @@ function renderPage() {
 }
 
 document.querySelectorAll(".tab,.navitem").forEach(t => {
-  t.onclick = () => { tab = t.dataset.tab; track("tab", t.textContent); editing = null; presetCourse = null; signupDone = null; visitEdit = null; render(); };
+  t.onclick = () => {
+    if (t.id === "loginTab" && role() !== "pub") { track("tab", "登出"); logout(); return; }   // 已登入時，這顆就是登出，按一次就登出
+    tab = t.dataset.tab; track("tab", t.textContent); editing = null; presetCourse = null; signupDone = null; visitEdit = null; render(); };
 });
 $("resetBtn").onclick = () => {
   if (!confirm("要把所有資料恢復成範例嗎？")) return;
