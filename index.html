@@ -94,6 +94,18 @@
   body.erp .calcell{border-radius:2px;min-height:50px}
   .calhead span{text-align:center;font-size:12px;color:var(--muted)}
   .subtabs .btn{font-size:13px}
+  .tab[hidden]{display:none}
+  .tab.tabright{margin-left:auto;flex:0 0 auto}
+  .hero{background:var(--main-soft);border-color:var(--main)}
+  .herotitle{font-size:22px;font-weight:800}
+  .narrow{max-width:460px;margin-left:auto;margin-right:auto}
+  .quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .quick button{text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;font-weight:700;color:var(--text);cursor:pointer}
+  .quick button small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
+  .quick .qi{display:block;font-size:22px;margin-bottom:2px}
+  .noticeitem{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .noticeitem:last-child{border-bottom:none}
+  .nextcard{border:2px solid var(--main)}
   .daytitle{font-weight:700;font-size:14px;color:var(--main);margin:14px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
   .hbtns{display:flex;flex-direction:column;gap:6px}
   .pick{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer}
@@ -269,11 +281,12 @@
       </div>
     </div>
     <div class="tabs">
-      <button class="tab active" data-tab="signup">我要報名</button>
-      <button class="tab" data-tab="line">LINE 通知</button>
-      <button class="tab" data-tab="attend">今日點名</button>
-      <button class="tab" data-tab="checkin">老師打卡</button>
-      <button class="tab" data-tab="dash">老闆後台</button>
+      <button class="tab active" data-tab="home" data-for="pub teacher">首頁</button>
+      <button class="tab" data-tab="signup" data-for="pub">我要報名</button>
+      <button class="tab" data-tab="checkin" data-for="teacher">打卡與班表</button>
+      <button class="tab" data-tab="attend" data-for="teacher">學生點名</button>
+      <button class="tab" data-tab="dash" data-for="boss">老闆後台</button>
+      <button class="tab tabright" data-tab="login" data-for="pub teacher boss" id="loginTab">登入</button>
     </div>
   </div>
 </header>
@@ -298,10 +311,13 @@
       <button class="navitem" data-tab="b_sum">時段彙總與角色</button>
       <button class="navitem" data-tab="teacher">老師結算</button>
       <div class="navgroup">學員管理</div>
+      <button class="navitem" data-tab="attend">學生點名</button>
       <button class="navitem" data-tab="pay">學生收費</button>
       <div class="navgroup">報表與設定</div>
       <button class="navitem" data-tab="report">月報表</button>
       <button class="navitem" data-tab="admin">基本資料</button>
+      <button class="navitem" data-tab="b_notice">公佈欄</button>
+      <button class="navitem" data-tab="line">LINE 通知（選配）</button>
     </nav>
     <section id="view"></section>
   </div>
@@ -347,6 +363,12 @@ const SAMPLE = {
   // sessions: 今天的課，一堂可以有多位老師，各有身分（主教／助教）
   // logs: 一筆＝「哪一堂＋哪位老師」；inAt 打卡時間、done 已回報
   // base: 這個月今天以前已經累計的時段數與行政時數（示範用）
+  // 公佈欄：to＝all 全部／teacher 只給老師／public 只放公開首頁
+  notices: [
+    { id: "n1", to: "all",     pin: true,  date: "12/1",  text: "12/20（日）教室年終大掃除，當天教室課程停課一次。" },
+    { id: "n2", to: "teacher", pin: false, date: "12/2",  text: "12 月教案請在 12/10 前放到共用資料夾。" },
+    { id: "n3", to: "public",  pin: false, date: "11/28", text: "寒假班 12/15 開放報名，舊生優先。" }
+  ],
   visit: {
     venues: [
       { id: "v1", name: "範例公托・甲園" },
@@ -401,7 +423,7 @@ const STATUS = {
 const NEXT = { none: "present", present: "late", late: "leave", leave: "none" };
 
 let data = load();
-let tab = "signup";
+let tab = "home";
 let courseId = data.courses[0] ? data.courses[0].id : null;
 let payFilter = "all";
 let adminTab = "student";   // 後台：student 學員 / course 課程 / teacher 老師
@@ -414,6 +436,7 @@ function load() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const d = JSON.parse(raw);
+      if (!d.notices) d.notices = JSON.parse(JSON.stringify(SAMPLE.notices));
       // 舊版暫存沒有老師打卡資料，或還是舊格式（老師名單分兩份）：換成新的範例
       if (!d.visit || d.visit.staff || !d.visit.settings) d.visit = JSON.parse(JSON.stringify(SAMPLE.visit));
       if (!d.visit.roles) d.visit.roles = ["主教", "助教"];
@@ -1174,11 +1197,12 @@ function renderCheckin() {
         ${[["today", "今天"], ["cal", "行事曆"], ["shifts", "班表"], ["mine", "我的紀錄"]]
           .map(([k, n]) => `<button class="btn ${visitSub.teacher === k ? "on" : ""}" data-vsub="${k}">${n}</button>`).join("")}
       </div>
+      ${role() === "teacher" ? "" : `
       <div class="row" style="margin-top:8px"><span class="hint">我是（Demo 才需要選）</span>
         <select id="vWho" style="flex:1;max-width:55%;padding:6px 8px">
           ${data.teachers.map(s => `<option value="${esc(s.id)}" ${s.id === visitStaff ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
         </select>
-      </div>
+      </div>`}
     </div>`;
   $("view").innerHTML = visitView === "teacher" ? head + vTeacherHTML() : vBossHTML();
   const all = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
@@ -1414,10 +1438,9 @@ function vTeacherHTML() {
     .sort((a, b) => (a.log && a.log.done ? 1 : 0) - (b.log && b.log.done ? 1 : 0) || a.s.slot.localeCompare(b.s.slot));
   const onLeave = v.sessions.filter(s => (s.day || 0) === 0 && s.staff.some(m => m.id === visitStaff && m.leave));
   return `
-    ${vWeekStripHTML()}
     ${mine.map(vTodayCard).join("") || `<div class="card hint">今天沒有排課。到「班表」可以看之後的班，或報名開放中的時段。</div>`}
     ${onLeave.map(s => `<div class="card hint">🛌 ${esc(s.slot)}「${esc(vPlace(s))}」已請假。</div>`).join("")}
-    <div class="card hint">📱 這是老師手機上看到的畫面，用來取代「下課後填表單」：<b>到了按打卡拍照，下課在同一堂補上人數</b>。老闆排班、看回報在「老闆後台」。<br>Demo 拍的照片會先在手機上縮小，只存在你這支手機的瀏覽器裡，不會上傳。正式版老師登入後只會看到自己的課，照片存進教室自己的雲端硬碟。</div>`;
+    <div class="card hint">📱 這是老師手機上看到的畫面，用來取代「下課後填表單」：<b>到了按打卡拍照，下課在同一堂補上人數</b>。老闆排班、看回報要用老闆身分登入。<br>Demo 拍的照片會先在手機上縮小，只存在你這支手機的瀏覽器裡，不會上傳。正式版老師登入後只會看到自己的課，照片存進教室自己的雲端硬碟。</div>`;
 }
 
 // ===== 老師的行事曆：哪一天要上班 =====
@@ -2222,7 +2245,7 @@ function endTour(skipped) {                             // 按「略過」或點
   tourStep = -1;
   $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "none";
   try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {}
-  tab = "signup"; signupDone = null; render(); window.scrollTo(0, 0);
+  tab = homeOf(role()); signupDone = null; render(); window.scrollTo(0, 0);
   toast("導覽結束，開始自己試玩吧！");
 }
 function showTourStep() {
@@ -2789,9 +2812,218 @@ function removeItem(id) {
 
 // ===== 主控 =====
 // 老闆後台（ERP 樣式）的頁面：頁籤代號 → 標題
-const ERP_PAGES = { dash: "總覽", b_today: "到班與回報", b_sched: "排班管理", b_sum: "時段彙總與角色", teacher: "老師結算", pay: "學生收費", report: "月報表", admin: "基本資料" };
+// ===== 登入與首頁 =====
+// Demo 的登入只是示範流程：帳號是老師的順序（teacher1、teacher2…）或 boss，密碼都是 1234。
+// 正式版每個人有自己的帳號密碼，老師只看得到自己的資料。
+const WHO_KEY = "classroom_demo_who", DEMO_PW = "1234";
+let who = null;              // 目前登入的人：{ role: "teacher" | "boss", id }；null＝還沒登入（家長／訪客）
+let returnTo = null;         // 登入後要回去的頁面（例如從 LINE 連結點進來）
+try { who = JSON.parse(localStorage.getItem(WHO_KEY) || "null"); } catch (e) {}
+const role = () => {
+  if (who && who.role === "teacher" && !data.teachers.some(t => t.id === who.id)) who = null;
+  return who ? who.role : "pub";
+};
+const accountOf = (t) => "teacher" + (data.teachers.indexOf(t) + 1);
+const homeOf = (r) => r === "boss" ? "dash" : "home";
+const canOpen = (r, t) => r === "boss" ? (t in ERP_PAGES || t === "login" || t === "attend")
+  : r === "teacher" ? ["home", "checkin", "attend", "login"].includes(t)
+  : ["home", "signup", "login"].includes(t);
+function loginAs(r, id) {
+  who = r === "boss" ? { role: "boss" } : { role: "teacher", id };
+  try { localStorage.setItem(WHO_KEY, JSON.stringify(who)); } catch (e) {}
+  if (r === "teacher") { visitStaff = id; visitSub.teacher = "today"; }
+  track("try", "登入：" + (r === "boss" ? "老闆" : "老師"));
+  tab = returnTo && canOpen(r, returnTo) ? returnTo : homeOf(r);
+  returnTo = null;
+  render(); window.scrollTo(0, 0);
+  toast(r === "boss" ? "已登入老闆後台" : `${vStaff(id).name}，歡迎回來`);
+}
+function logout() {
+  who = null;
+  try { localStorage.removeItem(WHO_KEY); } catch (e) {}
+  tab = "home"; render(); window.scrollTo(0, 0); toast("已登出");
+}
+const noticesFor = (r) => (data.notices || []).filter(n => n.to === "all" || (r === "teacher" && n.to === "teacher") || (r === "pub" && n.to === "public") || r === "boss")
+  .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0));
+function noticeBoardHTML(r) {
+  const list = noticesFor(r);
+  return `
+    <div class="card">
+      <b>📣 公佈欄</b>
+      ${list.map(n => `
+      <div class="noticeitem">${n.pin ? `<span class="pill unpaid">置頂</span> ` : ""}${esc(n.text)}<div class="meta">${esc(n.date || "")}${r === "teacher" && n.to === "teacher" ? "・給老師" : ""}</div></div>`).join("") || `<div class="meta" style="margin-top:8px">目前沒有公告。</div>`}
+    </div>`;
+}
+const goTab = (t, sub) => { if (sub) visitSub.teacher = sub; tab = t; render(); window.scrollTo(0, 0); };
+
+function renderHome() {
+  if (role() === "teacher") return renderTeacherHome();
+  $("view").innerHTML = `
+    <div class="card hero">
+      <div class="herotitle">範例教室</div>
+      <div class="meta">幼兒美術・彩陶・繪本手作｜到園所上課，也在教室開班</div>
+    </div>
+    <div class="quick">
+      <button data-home="signup"><span class="qi">✍️</span>我要報名<small>選課程、填資料，名額滿了自動排候補</small></button>
+      <button data-home="lookup"><span class="qi">🔎</span>查詢我的報名<small>用電話和查詢碼，自己查、自己取消</small></button>
+      <button data-home="login"><span class="qi">👩‍🏫</span>老師登入<small>看今天的班、打卡、請假</small></button>
+      <button data-home="login"><span class="qi">🗂</span>老闆登入<small>排班、收費、結算、報表</small></button>
+    </div>
+    ${noticeBoardHTML("pub")}
+    <div class="card">
+      <div class="row"><b>近期課程</b><button class="btn" data-home="signup">去報名</button></div>
+      ${data.courses.map(c => `
+      <div class="row" style="margin-top:10px">
+        <div><div class="name">${esc(c.name)}</div><div class="meta">${esc(c.time)}・${esc((teacherOf(c.teacher) || {}).name || "")}・${money(c.fee)}</div></div>
+        <span class="pill gray">${esc(seatText(c))}</span>
+      </div>`).join("")}
+    </div>`;
+  document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => {
+    const k = b.dataset.home;
+    if (k === "lookup") { tab = "signup"; render(); const el = document.querySelector("#lookupCard, [id^=lk_]"); if (el) el.scrollIntoView({ block: "center" }); else window.scrollTo(0, document.body.scrollHeight); return; }
+    goTab(k);
+  });
+}
+
+function renderTeacherHome() {
+  visitStaff = who.id;
+  const t = vStaff(who.id), d = new Date(), h = d.getHours();
+  const today = vDuties().filter(x => x.m.id === who.id);
+  const notIn = today.filter(x => !(x.log && x.log.inAt)), noReport = today.filter(x => x.log && x.log.inAt && !x.log.done);
+  const next = notIn[0] || noReport[0];
+  const mineAll = []; data.visit.sessions.forEach(s => s.staff.forEach(m => { if (m.id === who.id && (s.day || 0) >= 0) mineAll.push({ s, m, log: vLog(s.id, m.id) }); }));
+  const noPlan = mineAll.filter(x => isOn(x.m) && !(x.log && x.log.plan) && !(x.log && x.log.done)).length;
+  const waiting = mineAll.filter(x => x.m.pending || x.m.leaveReq).length;
+  const opens = vOpenings().filter(o => o.who !== who.id && !o.s.staff.some(m => m.id === who.id && !m.leave)).length;
+  const tmr = vMyDay(1);
+  const todos = [
+    [notIn.length, `今天還有 ${notIn.length} 堂沒打卡`, "checkin", "today", "去打卡"],
+    [noReport.length, `${noReport.length} 堂已打卡，還沒填課後回報`, "checkin", "today", "去回報"],
+    [noPlan, `${noPlan} 堂還沒填要做什麼`, "checkin", "shifts", "去填"],
+    [waiting, `${waiting} 筆申請等老闆同意`, "checkin", "shifts", "查看"],
+    [opens, `有 ${opens} 個班可以報名（開放或代課）`, "checkin", "shifts", "去看看"]
+  ].filter(x => x[0] > 0);
+  $("view").innerHTML = `
+    <div class="card hero">
+      <div class="herotitle">${esc(t.name)}，${h < 11 ? "早安" : h < 18 ? "午安" : "晚安"}</div>
+      <div class="meta">${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）${tmr.on ? `・明天有 ${tmr.on} 堂班` : "・明天沒有班"}</div>
+    </div>
+    ${vWeekStripHTML()}
+    ${next ? `
+    <div class="card nextcard">
+      <div class="hint">${next.log && next.log.inAt ? "下課記得回報" : "下一堂"}</div>
+      <div class="name" style="font-size:20px">${esc(next.s.slot)}</div>
+      <div class="meta">📍 ${esc(vPlace(next.s))}・${esc(next.s.type)}・${esc(next.m.role)}</div>
+      ${next.s.todo ? `<div class="hint" style="margin-top:4px">📌 老闆交辦：${esc(next.s.todo)}</div>` : ""}
+      <button class="btn primary" data-hgo="checkin|today" style="width:100%;margin-top:10px;padding:12px">${next.log && next.log.inAt ? "去填課後回報" : "📷 到園所了，去打卡"}</button>
+    </div>` : today.length ? `<div class="card hint">今天的班都回報完了，辛苦了。</div>` : ""}
+    <div class="card">
+      <b>待辦事項</b>
+      ${todos.map(x => `
+      <div class="todo-row"><span>${esc(x[1])}</span><button class="btn" data-hgo="${x[2]}|${x[3]}">${x[4]}</button></div>`).join("") || `<div class="meta" style="margin-top:8px">目前沒有待辦事項。</div>`}
+    </div>
+    ${noticeBoardHTML("teacher")}
+    <div class="quick">
+      <button data-hgo="checkin|today"><span class="qi">📷</span>今天打卡<small>打卡拍照、課後回報</small></button>
+      <button data-hgo="checkin|cal"><span class="qi">🗓</span>行事曆<small>哪幾天要上班</small></button>
+      <button data-hgo="checkin|shifts"><span class="qi">📋</span>班表<small>報名、請假、自己加班</small></button>
+      <button data-hgo="checkin|mine"><span class="qi">📈</span>我的紀錄<small>本月時段、行政時數</small></button>
+      <button data-hgo="attend|"><span class="qi">✅</span>學生點名<small>教室課程的出席</small></button>
+    </div>`;
+  document.querySelectorAll("[data-hgo]").forEach(b => b.onclick = () => { const [t2, sub] = b.dataset.hgo.split("|"); track("tab", "首頁→" + b.textContent.trim().slice(0, 8)); goTab(t2, sub); });
+  document.querySelectorAll("[data-calgo]").forEach(b => b.onclick = () => { calDay = Number(b.dataset.calgo); calMonth = dayDate(calDay).getMonth() === dayDate(0).getMonth() ? 0 : 1; goTab("checkin", "cal"); });
+}
+
+function renderLoginPage() {
+  const r = role();
+  if (r !== "pub") {
+    $("view").innerHTML = `
+      <div class="card narrow" style="text-align:center">
+        <div class="herotitle">${r === "boss" ? "老闆" : esc(vStaff(who.id).name)}</div>
+        <div class="meta">目前登入的身分：${r === "boss" ? "老闆（管理後台）" : "老師"}</div>
+        <button class="btn primary" id="lgHome" style="width:100%;margin-top:14px;padding:12px">回${r === "boss" ? "老闆後台" : "首頁"}</button>
+        <button class="btn" id="lgOut" style="width:100%;margin-top:8px;padding:12px">登出／換一個身分</button>
+      </div>`;
+    $("lgHome").onclick = () => goTab(homeOf(r));
+    $("lgOut").onclick = logout;
+    return;
+  }
+  $("view").innerHTML = `
+    <div class="card narrow">
+      <b>Demo 帳號（點一下直接登入）</b>
+      <div class="hint">正式版每個人用自己的帳號密碼；老師只看得到自己的班和紀錄。</div>
+      ${data.teachers.map(t => `
+      <div class="row" style="margin-top:8px"><span>${esc(t.name)}<span class="meta">　${accountOf(t)}／${DEMO_PW}</span></span><button class="btn" data-quick="teacher|${esc(t.id)}">用老師身分登入</button></div>`).join("")}
+      <div class="row" style="margin-top:8px"><span>老闆<span class="meta">　boss／${DEMO_PW}</span></span><button class="btn" data-quick="boss|">用老闆身分登入</button></div>
+    </div>
+    <div class="card narrow">
+      <b style="font-size:18px">登入</b>
+      ${returnTo ? `<div class="notice" style="margin:8px 0 0">請先登入，登入後會直接打開你要看的那一頁。</div>` : ""}
+      <div class="form" style="grid-template-columns:1fr">
+        <label>帳號<input id="lg_user" autocomplete="off" autocapitalize="none" placeholder="例如 teacher1"></label>
+        <label>密碼<input id="lg_pw" type="password" placeholder="Demo 密碼是 1234"></label>
+      </div>
+      <div class="msg" id="lg_msg" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:4px"></div>
+      <button class="btn primary" id="lg_go" style="width:100%;padding:12px">登入</button>
+      <div class="hint" style="margin-top:8px">家長報名不用登入，直接點上面的「我要報名」。</div>
+    </div>`;
+  const go = () => {
+    const u = $("lg_user").value.trim().toLowerCase(), pw = $("lg_pw").value;
+    const t = data.teachers.find(x => accountOf(x) === u);
+    if (!u || !pw) { $("lg_msg").textContent = "請輸入帳號和密碼"; return; }
+    if (pw !== DEMO_PW || (u !== "boss" && !t)) { $("lg_msg").textContent = "帳號或密碼不對（Demo 帳號列在下面）"; return; }
+    loginAs(u === "boss" ? "boss" : "teacher", t && t.id);
+  };
+  $("lg_go").onclick = go;
+  $("lg_pw").onkeydown = (e) => { if (e.key === "Enter") go(); };
+  document.querySelectorAll("[data-quick]").forEach(b => b.onclick = () => { const [r2, id] = b.dataset.quick.split("|"); loginAs(r2, id); });
+}
+
+// 老闆後台：公佈欄（發給全部、只給老師、或只放公開首頁）
+function renderNoticeAdmin() {
+  const TO = { all: "全部（老師＋公開首頁）", teacher: "只給老師", public: "只放公開首頁" };
+  $("view").innerHTML = `
+    <div class="card">
+      <b>新增公告</b>
+      <div class="form">
+        <label class="full">內容<input id="nt_text" maxlength="80" placeholder="例如：12/20 教室大掃除，當天停課一次"></label>
+        <label>給誰看<select id="nt_to">${Object.keys(TO).map(k => `<option value="${k}">${TO[k]}</option>`).join("")}</select></label>
+        <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text)"><input type="checkbox" id="nt_pin" style="width:18px;height:18px"> 置頂</label>
+      </div>
+      <div class="actions" style="margin-top:10px"><button class="btn dark" id="nt_add">發布</button></div>
+    </div>
+    <div class="card">
+      <b>目前的公告</b>
+      ${(data.notices || []).length ? `
+      <div class="gridtable"><table>
+        <tr><th>內容</th><th>給誰看</th><th>日期</th><th>操作</th></tr>
+        ${data.notices.map(n => `
+        <tr><td style="text-align:left">${n.pin ? "【置頂】" : ""}${esc(n.text)}</td><td>${TO[n.to] || ""}</td><td>${esc(n.date || "")}</td>
+          <td><button class="btn del" data-ntdel="${esc(n.id)}">刪除</button></td></tr>`).join("")}
+      </table></div>` : `<div class="meta" style="margin-top:8px">還沒有公告。</div>`}
+    </div>`;
+  $("nt_add").onclick = () => {
+    const text = $("nt_text").value.trim();
+    if (!text) { toast("請輸入公告內容"); return; }
+    const d = new Date();
+    data.notices = data.notices || [];
+    data.notices.unshift({ id: "n" + Date.now().toString(36), to: $("nt_to").value, pin: $("nt_pin").checked, date: (d.getMonth() + 1) + "/" + d.getDate(), text });
+    track("try", "老闆發公告");
+    save(); render(); toast("已發布");
+  };
+  document.querySelectorAll("[data-ntdel]").forEach(b => b.onclick = () => { data.notices = data.notices.filter(n => n.id !== b.dataset.ntdel); save(); render(); toast("已刪除公告"); });
+}
+
+const ERP_PAGES = { dash: "總覽", b_today: "到班與回報", b_sched: "排班管理", b_sum: "時段彙總與角色", teacher: "老師結算", pay: "學生收費", report: "月報表", admin: "基本資料", b_notice: "公佈欄", line: "LINE 通知（選配）" };
 function render() {
-  const erp = tab in ERP_PAGES;
+  // 依登入身分決定看得到哪些頁；沒登入卻要開老師／老闆的頁面，就先帶去登入（導覽播放中不擋）
+  const r = role();
+  if (tourStep < 0 && !canOpen(r, tab)) {
+    if (r === "pub") { returnTo = tab; tab = "login"; } else tab = homeOf(r);
+  }
+  document.querySelectorAll(".tab").forEach(t => { t.hidden = !t.dataset.for.split(" ").includes(r); });
+  $("loginTab").textContent = r === "pub" ? "登入" : (r === "boss" ? "老闆" : vStaff(who.id).name) + "・登出";
+  const erp = tab in ERP_PAGES || (tab === "attend" && r === "boss");   // 學生點名：老師用手機版，老闆在後台裡看
   document.body.classList.toggle("erp", erp);
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab || (erp && t.dataset.tab === "dash")));
   document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
@@ -2812,16 +3044,19 @@ function render() {
     const d = new Date();
     $("view").insertAdjacentHTML("afterbegin", `
       <div class="pagehead">
-        <div><div class="crumb">老闆後台 ／ ${esc(ERP_PAGES[tab])}</div><b>${esc(ERP_PAGES[tab])}</b></div>
+        <div><div class="crumb">老闆後台 ／ ${esc(ERP_PAGES[tab] || "學生點名")}</div><b>${esc(ERP_PAGES[tab] || "學生點名")}</b></div>
         <span class="when">${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）</span>
       </div>`);
   }
 }
 function renderPage() {
-  if (tab === "signup") renderSignup();
+  if (tab === "home") renderHome();
+  else if (tab === "login") renderLoginPage();
+  else if (tab === "b_notice") renderNoticeAdmin();
+  else if (tab === "signup") renderSignup();
   else if (tab === "line") renderLine();
-  else if (tab === "attend") renderAttend();
-  else if (tab === "checkin") { visitView = "teacher"; renderCheckin(); }
+  else if (tab === "attend") { renderAttend(); if (role() === "teacher" && $("goAdd")) $("goAdd").remove(); }
+  else if (tab === "checkin") { visitView = "teacher"; if (role() === "teacher") visitStaff = who.id; renderCheckin(); }
   else if (tab === "dash") renderDash();
   else if (tab === "b_today" || tab === "b_sched" || tab === "b_sum") { visitView = "boss"; visitSub.boss = tab.slice(2); renderCheckin(); }
   else if (tab === "pay") renderPay();
@@ -2857,9 +3092,9 @@ document.addEventListener("click", (e) => {
 $("photoClose").onclick = $("photoBox").onclick = (e) => { if (e.target.id !== "photoImg") { $("photoBox").classList.remove("show"); $("photoImg").removeAttribute("src"); } };
 
 // 網址後面加 #attend、#pay… 可以直接打開那一頁（LINE 傳「點名」的連結就是用這個）
-const TABS = ["signup", "line", "attend", "checkin", "dash", "b_today", "b_sched", "b_sum", "pay", "teacher", "report", "admin"];
+const TABS = ["home", "login", "b_notice", "signup", "line", "attend", "checkin", "dash", "b_today", "b_sched", "b_sum", "pay", "teacher", "report", "admin"];
 const hashTab = location.hash.slice(1);
-if (TABS.includes(hashTab)) tab = hashTab;
+if (TABS.includes(hashTab)) tab = hashTab; else tab = homeOf(role());
 
 render();
 
