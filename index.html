@@ -19,7 +19,7 @@
   body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
   header{background:var(--main);color:#fff;padding:20px 16px 0}
   .wrap{max-width:720px;margin:0 auto}
-  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 12px;flex-wrap:wrap}
   h1{font-size:22px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .badge{font-size:12px;background:#fbbf24;color:#78350f;padding:2px 8px;border-radius:99px;font-weight:700}
   .sub{font-size:13px;opacity:.85;margin-top:4px}
@@ -111,7 +111,7 @@
   .seg .btn.picked{font-weight:800;box-shadow:inset 0 0 0 2px currentColor}
   .seg .btn.segclear{flex:0 0 auto;color:var(--muted)}
   .daytitle{font-weight:700;font-size:14px;color:var(--main);margin:14px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
-  .hbtns{display:flex;flex-direction:column;gap:6px}
+  .hbtns{display:flex;flex-direction:column;gap:6px;flex-shrink:0;margin-left:auto}
   .pick{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer}
   .pick.on{border-color:var(--main);background:var(--main-soft)}
   .pick input{accent-color:var(--main);width:18px;height:18px}
@@ -335,6 +335,11 @@
 
 <script>
 // ===== 範例資料（全部為虛構） =====
+// 範例裡的日期都用「今天往前／往後幾天」算，Demo 放多久都不會過期
+const sampleMD = (offset, withWeek) => {
+  const d = new Date(); d.setDate(d.getDate() + offset);
+  return `${d.getMonth() + 1}/${d.getDate()}` + (withWeek ? `（${"日一二三四五六"[d.getDay()]}）` : "");
+};
 const SAMPLE = {
   // mode: "pct" 照實收學費抽成給老師 / "hour" 按堂給固定鐘點費
   teachers: [
@@ -343,9 +348,9 @@ const SAMPLE = {
     { id: "t3", name: "陳老師", mode: "pct",  value: 50,   settled: true  }
   ],
   courses: [
-    { id: "c1", name: "週六繪本手作課", time: "11/28 14:00", fee: 650, teacher: "t1", sessions: 1, cap: 4 },
-    { id: "c2", name: "週日水彩速寫班", time: "11/29 10:00", fee: 800, teacher: "t2", sessions: 1, cap: 6 },
-    { id: "c3", name: "大人繪本夜讀會", time: "12/04 19:30", fee: 350, teacher: "t3", sessions: 1, cap: 0 }
+    { id: "c1", name: "週六繪本手作課", time: "每週六 14:00", fee: 650, teacher: "t1", sessions: 1, cap: 4 },
+    { id: "c2", name: "週日水彩速寫班", time: "每週日 10:00", fee: 800, teacher: "t2", sessions: 1, cap: 6 },
+    { id: "c3", name: "大人繪本夜讀會", time: "每週四 19:30", fee: 350, teacher: "t3", sessions: 1, cap: 0 }
   ],
   // cap: 名額上限（0 = 不限）
   // status: none 未點名 / present 出席 / late 遲到 / leave 請假
@@ -369,9 +374,9 @@ const SAMPLE = {
   // base: 這個月今天以前已經累計的時段數與行政時數（示範用）
   // 公佈欄：to＝all 全部／teacher 只給老師／public 只放公開首頁
   notices: [
-    { id: "n1", to: "all",     pin: true,  date: "12/1",  text: "12/20（日）教室年終大掃除，當天教室課程停課一次。" },
-    { id: "n2", to: "teacher", pin: false, date: "12/2",  text: "12 月教案請在 12/10 前放到共用資料夾。" },
-    { id: "n3", to: "public",  pin: false, date: "11/28", text: "寒假班 12/15 開放報名，舊生優先。" }
+    { id: "n1", to: "all",     pin: true,  date: sampleMD(-2), text: `${sampleMD(17, true)}教室大掃除，當天教室課程停課一次。` },
+    { id: "n2", to: "teacher", pin: false, date: sampleMD(-1), text: `下個月的教案請在 ${sampleMD(7)} 前放到共用資料夾。` },
+    { id: "n3", to: "public",  pin: false, date: sampleMD(-5), text: `新一期課程 ${sampleMD(12)} 開放報名，舊生優先。` }
   ],
   visit: {
     venues: [
@@ -444,6 +449,9 @@ function load() {
       // 舊版暫存沒有老師打卡資料，或還是舊格式（老師名單分兩份）：換成新的範例
       if (!d.visit || d.visit.staff || !d.visit.settings) d.visit = JSON.parse(JSON.stringify(SAMPLE.visit));
       if (!d.visit.roles) d.visit.roles = ["主教", "助教"];
+      // 舊版範例課程寫死日期（會過期）：還沒被改過的就換成每週固定時間
+      const oldTime = { "11/28 14:00": "每週六 14:00", "11/29 10:00": "每週日 10:00", "12/04 19:30": "每週四 19:30" };
+      (d.courses || []).forEach(c => { if (oldTime[c.time]) c.time = oldTime[c.time]; });
       if (!d.visit.sessions.some(x => "day" in x)) {                       // 舊版暫存沒有排班：補上範例的後幾天
         d.visit.sessions.forEach(x => { x.day = 0; if (!("todo" in x)) x.todo = ""; });
         SAMPLE.visit.sessions.filter(x => x.day > 0 && !d.visit.sessions.some(y => y.id === x.id))
@@ -685,7 +693,7 @@ function signupText(r) {
 function beforeClassText(r) {
   const c = courseOf(r.course);
   const t = teacherOf(c.teacher);
-  return `【範例教室】${r.name} 您好，提醒您明天 ${c.time} 有「${c.name}」（${t ? t.name : "老師"}）。\n` +
+  return `【範例教室】${r.name} 您好，提醒您明天有「${c.name}」（${c.time}，${t ? t.name : "老師"}）。\n` +
     (r.paid ? "" : `費用 ${money(c.fee)} 還沒收到，${r.method === "轉帳" ? "轉帳後回傳後五碼即可" : "當天現場繳交即可"}。\n`) +
     `不能來的話回覆「請假」，系統會自動幫您登記。`;
 }
@@ -1138,6 +1146,9 @@ function vCheckin(sid, st, file) {
   let log = vLog(sid, st);
   if (!log) { log = { session: sid, staff: st }; data.visit.logs.push(log); }
   log.inAt = nowHM(); log.photo = true;
+  // 只照實記下「比上課時間晚幾分鐘」，要不要扣錢由老闆自己決定，系統不代算
+  const nowD = new Date(), lateMin = nowD.getHours() * 60 + nowD.getMinutes() - slotMin(s.slot)[0];
+  if (lateMin > 0) log.late = lateMin; else delete log.late;
   const key = vKey(sid, st);
   if (file) {
     photoBusy[key] = "shrink";
@@ -1167,13 +1178,15 @@ function vCheckin(sid, st, file) {
       () => done("未取得位置"), { timeout: 6000, maximumAge: 60000 });
   } else delete log.geo;
   track("try", "老師打卡拍照");
-  save(); render(); toast(`已打卡 ${log.inAt}`);
+  save(); render(); toast(log.late ? `已打卡 ${log.inAt}（比上課時間晚 ${lateText(log.late)}）` : `已打卡 ${log.inAt}`);
 }
+const lateText = (m) => m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ""}` : `${m} 分鐘`;
+const lateHTML = (log) => log && log.late ? ` <span class="pill unpaid">晚 ${lateText(log.late)}</span>` : "";
 function vUnpunch(sid) {
   const log = vLog(sid, visitStaff);
   if (!log || log.done) return;
   if (!confirm("確定取消這一堂的打卡嗎？照片也會一起移除。")) return;
-  delete log.inAt; delete log.photo; delete log.geo;
+  delete log.inAt; delete log.photo; delete log.geo; delete log.late;
   const key = vKey(sid, visitStaff);
   setPhoto(key, null);
   photoDb().then(db => db.transaction("p", "readwrite").objectStore("p").delete(key)).catch(() => {});
@@ -1254,7 +1267,11 @@ function renderCheckin() {
   all("[data-planin]", i => i.onchange = () => vSavePlan(i.dataset.planin, true));
   all("[data-leave]", b => b.onclick = () => { visitLeave = b.dataset.leave; render(); const i = $("v_leave_" + visitLeave); if (i) i.focus(); });
   all("[data-leavecancel]", b => b.onclick = () => { visitLeave = null; render(); });
-  all("[data-leaveok]", b => b.onclick = () => vLeave(b.dataset.leaveok, $("v_leave_" + b.dataset.leaveok).value.trim(), $("v_leaveall_" + b.dataset.leaveok) && $("v_leaveall_" + b.dataset.leaveok).checked));
+  all("[data-leaveok]", b => b.onclick = () => {
+    const inp = $("v_leave_" + b.dataset.leaveok), reason = inp.value.trim();
+    if (!reason) { toast("請先填請假原因"); inp.focus(); return; }
+    vLeave(b.dataset.leaveok, reason, $("v_leaveall_" + b.dataset.leaveok) && $("v_leaveall_" + b.dataset.leaveok).checked);
+  });
   all("[data-unleave]", b => b.onclick = () => {
     const m = vSession(b.dataset.unleave).staff.find(x => x.id === visitStaff && ((x.leave && !x.leave.covered) || x.leaveReq));
     if (m) { delete m.leave; delete m.leaveReq; save(); render(); toast("已取消請假"); }
@@ -1379,7 +1396,7 @@ function vTodayCard({ s, m: me, log }) {
       </div>`;
   } else {
     const shot = log.photo ? photoThumbHTML(key, 64) : "";
-    const stamp = `<div class="row" style="margin-top:10px"><span class="green"><b>✅ 已打卡 ${esc(log.inAt)}</b>${log.geo ? `<div class="hint">位置：${esc(log.geo)}</div>` : ""}</span>${shot}</div>`;
+    const stamp = `<div class="row" style="margin-top:10px"><span class="green"><b>✅ 已打卡 ${esc(log.inAt)}</b>${lateHTML(log)}${log.geo ? `<div class="hint">位置：${esc(log.geo)}</div>` : ""}</span>${shot}</div>`;
     if (log.done && visitEdit !== key) {
       body = stamp + `
         <div class="rule" style="justify-content:space-between">
@@ -1424,7 +1441,7 @@ function vLeaveFormHTML(s) {
   return `
       <div class="rule" style="display:block">
         <b>這一堂要請假</b>
-        <div class="planrow"><input id="v_leave_${esc(s.id)}" placeholder="請假原因，例如：看診" maxlength="40"></div>
+        <div class="planrow"><input id="v_leave_${esc(s.id)}" placeholder="請假原因（必填），例如：看診" maxlength="40"></div>
         ${sameDay ? `<label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="v_leaveall_${esc(s.id)}" style="width:18px;height:18px"> 這一天我其他 ${sameDay} 堂班也一起請假</label>` : ""}
         <div class="actions" style="margin-top:8px">
           <button class="btn" data-leavecancel="1">不請了</button>
@@ -1818,7 +1835,7 @@ function vBossHTML() {
             <div class="name">${esc(vStaff(d.m.id).name)}　<span class="pill gray">${esc(d.m.role)}</span></div>
             <div class="meta">${esc(d.s.slot)}・${esc(vPlace(d.s))}</div>
             ${planLine(d)}
-            <span class="pill ${d.log && d.log.inAt ? "gray" : "unpaid"}">${d.log && d.log.inAt ? `已打卡 ${esc(d.log.inAt)}・未回報` : "未打卡"}</span>
+            <span class="pill ${d.log && d.log.inAt ? "gray" : "unpaid"}">${d.log && d.log.inAt ? `已打卡 ${esc(d.log.inAt)}・未回報` : "未打卡"}</span>${lateHTML(d.log)}
             ${d.log && d.log.geo ? `<div class="meta">位置：${esc(d.log.geo)}</div>` : ""}
             ${d.log && d.log.inAt ? `<div style="margin-top:6px">${photoThumbHTML(vKey(d.s.id, d.m.id), 48)}</div>` : ""}
           </div>
@@ -1833,7 +1850,7 @@ function vBossHTML() {
         ${done.map(d => `
         <tr>
           <td>${esc(vStaff(d.m.id).name)}（${esc(d.m.role)}）<br><span class="hint">${esc(d.s.slot)}・${esc(vPlace(d.s))}</span>${d.log.plan ? `<br><span class="hint">預計：${esc(d.log.plan)}</span>` : ""}</td>
-          <td>${esc(d.log.inAt)}${d.log.geo ? `<div class="hint">位置：${esc(d.log.geo)}</div>` : ""}<div style="margin-top:4px">${photoThumbHTML(vKey(d.s.id, d.m.id), 40)}</div></td>
+          <td>${esc(d.log.inAt)}${lateHTML(d.log)}${d.log.geo ? `<div class="hint">位置：${esc(d.log.geo)}</div>` : ""}<div style="margin-top:4px">${photoThumbHTML(vKey(d.s.id, d.m.id), 40)}</div></td>
           <td>${d.m.role === LEAD_ROLE ? `${d.log.actual}${d.s.expect ? `／${d.s.expect}` : ""}` : "—"}</td>
           <td style="text-align:left">${esc(d.log.topic || "")}${d.log.makeup ? `<div class="hint">補課 ${d.log.makeup} 人</div>` : ""}${d.log.note ? `<div class="hint">${esc(d.log.note)}</div>` : ""}</td>
         </tr>`).join("")}
@@ -2046,7 +2063,7 @@ function vBossSumHTML() {
       <div class="gridtable"><table>
         <tr><th>日期</th><th>時段／地點</th><th>角色</th><th>打卡</th><th>內容</th></tr>
         ${logs.map(d => `
-        <tr><td style="white-space:nowrap">${esc(dayLabel(d.s.day || 0))}</td><td>${esc(d.s.slot)}<div class="meta">${esc(vPlace(d.s))}</div></td><td>${esc(d.m.role)}</td><td>${esc(d.log.inAt || "")}</td>
+        <tr><td style="white-space:nowrap">${esc(dayLabel(d.s.day || 0))}</td><td>${esc(d.s.slot)}<div class="meta">${esc(vPlace(d.s))}</div></td><td>${esc(d.m.role)}</td><td>${esc(d.log.inAt || "")}${lateHTML(d.log)}</td>
           <td style="text-align:left">${d.m.role === LEAD_ROLE ? `實到 ${d.log.actual}${d.s.expect ? "／" + d.s.expect : ""}・${esc(d.log.topic || "")}` : "已回報"}</td></tr>`).join("")}
         ${adm.map(a => `
         <tr><td>${esc(a.date || "")}</td><td>行政工作</td><td>行政</td><td>—</td><td style="text-align:left">${a.hours} 小時${a.what ? "・" + esc(a.what) : ""}</td></tr>`).join("")}
@@ -2209,9 +2226,9 @@ function vExport(kind) {
       return [t.name].concat(v.roles.map(r => m.byRole[r] || 0), [m.admin], anyRate ? [pay === null ? "未設定完整" : pay] : []); });
     name = "範例教室_老師時段彙總_範例.csv";
   } else {
-    head = ["日期", "時段", "地點", "課程", "老師", "角色", "打卡時間", "位置", "已回報", "實到", "應到", "補課", "主題", "預計內容", "備註"];
+    head = ["日期", "時段", "地點", "課程", "老師", "角色", "打卡時間", "比上課時間晚（分）", "位置", "已回報", "實到", "應到", "補課", "主題", "預計內容", "備註"];
     lines = vDuties("all").filter(d => (d.s.day || 0) <= 0).map(d => { const l = d.log || {};
-      return [dayLabel(d.s.day || 0), d.s.slot, vPlace(d.s), d.s.type, vStaff(d.m.id).name, d.m.role, l.inAt || "", l.geo || "", l.done ? "是" : "否",
+      return [dayLabel(d.s.day || 0), d.s.slot, vPlace(d.s), d.s.type, vStaff(d.m.id).name, d.m.role, l.inAt || "", l.late || "", l.geo || "", l.done ? "是" : "否",
         l.actual == null ? "" : l.actual, d.s.expect || "", l.makeup || "", l.topic || "", l.plan || "", l.note || ""]; });
     name = "範例教室_老師打卡明細_範例.csv";
   }
@@ -2262,7 +2279,7 @@ function showTourStep() {
   const el = s.get() || $("view");
   el.scrollIntoView({ block: "center" });
   $("tourTip").innerHTML = `
-    <div class="tour-step">第 ${tourStep + 1} 步／共 ${TOUR.length} 步</div>
+    <div class="tour-step">功能導覽・第 ${tourStep + 1} 步／共 ${TOUR.length} 步${role() === "pub" ? "" : "（看完會回到你的首頁）"}</div>
     <div class="name">${s.title}</div>
     <p style="margin:6px 0 12px;font-size:14px">${s.text}</p>
     <div class="actions" style="justify-content:space-between">
@@ -2696,7 +2713,7 @@ function adminCourseHTML() {
       <b>${c ? "修改課程：" + esc(c.name) : "＋ 新增課程"}</b>
       <div class="form">
         <label class="full">課程名稱<input id="f_name" type="text" value="${esc(cur.name)}" placeholder="例如：週三黏土手作班"></label>
-        <label>上課時間<input id="f_time" type="text" value="${esc(cur.time)}" placeholder="例如：12/10 19:00"></label>
+        <label>上課時間<input id="f_time" type="text" value="${esc(cur.time)}" placeholder="例如：每週六 14:00 或 12/10 19:00"></label>
         <label>每人費用（元）<input id="f_fee" type="number" min="0" value="${esc(cur.fee)}" placeholder="例如：600"></label>
         <label>授課老師<select id="f_teacher">${data.teachers.map(t => opt(t.id, t.name, cur.teacher)).join("")}</select></label>
         <label>堂數<input id="f_sessions" type="number" min="1" value="${esc(cur.sessions)}"></label>
