@@ -78,6 +78,22 @@
   .subtabs{display:flex;gap:6px;margin-top:10px}
   .subtabs .btn{flex:1;padding:8px 4px}
   .subtabs .btn.on,.filters .btn.on{background:var(--main);border-color:var(--main);color:#fff}
+  .weekstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+  .daycell,.calcell{display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:5px 0;cursor:pointer;font-size:12px;color:var(--muted);min-height:54px}
+  .daycell .dn,.calcell .dn{font-size:15px;font-weight:700;color:var(--text)}
+  .daycell .dc,.calcell .dc{font-size:11px;min-height:14px}
+  .daycell.work,.calcell.work{background:var(--main-soft);border-color:var(--main)}
+  .daycell.work .dc,.calcell.work .dc{color:var(--main);font-weight:700}
+  .daycell.today,.calcell.today{box-shadow:inset 0 0 0 2px var(--main)}
+  .calcell.sel{background:var(--main);border-color:var(--main)}
+  .calcell.sel .dn,.calcell.sel .dc{color:#fff}
+  .calcell.empty{border:none;background:transparent;cursor:default}
+  .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+  .calcell .lack{display:block;font-style:normal;color:#c62828;font-weight:700}
+  .calcell.sel .lack{color:#ffe0e0}
+  body.erp .calcell{border-radius:2px;min-height:50px}
+  .calhead span{text-align:center;font-size:12px;color:var(--muted)}
+  .subtabs .btn{font-size:13px}
   .daytitle{font-weight:700;font-size:14px;color:var(--main);margin:14px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
   .hbtns{display:flex;flex-direction:column;gap:6px}
   .pick{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer}
@@ -1143,6 +1159,9 @@ function vNudgeText(d) {
 let schedFilter = { range: "all", staff: "", place: "" };   // 排班表篩選
 let schedView = "list";      // list 清單 / week 週曆
 let schedEdit = null;        // 正在修改的排班
+let schedNewDay = null;      // 從月曆按「在這天排班」時，表單預設的日期
+let bossCalMonth = 0;        // 老闆月曆看哪個月
+let bossCalDay = 0;          // 老闆月曆點選的日期
 let bossDay = 0;             // 到班與回報看哪一天
 let sumDetail = null;        // 時段彙總：正在看誰的明細
 
@@ -1152,7 +1171,7 @@ function renderCheckin() {
   const head = `
     <div class="card">
       <div class="subtabs" style="margin-top:0">
-        ${[["today", "今天"], ["shifts", "班表"], ["mine", "我的紀錄"]]
+        ${[["today", "今天"], ["cal", "行事曆"], ["shifts", "班表"], ["mine", "我的紀錄"]]
           .map(([k, n]) => `<button class="btn ${visitSub.teacher === k ? "on" : ""}" data-vsub="${k}">${n}</button>`).join("")}
       </div>
       <div class="row" style="margin-top:8px"><span class="hint">我是（Demo 才需要選）</span>
@@ -1211,6 +1230,11 @@ function renderCheckin() {
   });
   all("[data-unjoin]", b => b.onclick = () => { vRejectJoin(b.dataset.unjoin, visitStaff); save(); render(); toast("已取消申請"); });
   all("[data-take]", b => b.onclick = () => vTake(...b.dataset.take.split("|")));
+  // 行事曆
+  all("[data-calgo]", b => b.onclick = () => { calDay = Number(b.dataset.calgo); calMonth = dayDate(calDay).getMonth() === dayDate(0).getMonth() ? 0 : 1; visitSub.teacher = "cal"; track("try", "老師看行事曆"); render(); });
+  all("[data-calday]", b => b.onclick = () => { calDay = Number(b.dataset.calday); render(); });
+  all("[data-calmove]", b => b.onclick = () => { calMonth += Number(b.dataset.calmove); render(); });
+  all("[data-calto]", b => b.onclick = () => { visitSub.teacher = b.dataset.calto; render(); window.scrollTo(0, 0); });
   on("ss_add", vSelfAdd);
 
   // ---- 老闆後台 ----
@@ -1240,7 +1264,11 @@ function renderCheckin() {
     save(); render(); toast(ok === "1" ? "已同意" : "已退回");
   });
   ["sf_range", "sf_staff", "sf_place"].forEach(id => { if ($(id)) $(id).onchange = (e) => { schedFilter[id.slice(3)] = e.target.value; render(); }; });
-  all("[data-sview]", b => b.onclick = () => { schedView = b.dataset.sview; render(); });
+  all("[data-sview]", b => b.onclick = () => { schedView = b.dataset.sview; track("try", "排班表：" + b.textContent); render(); });
+  all("[data-bcalday]", b => b.onclick = () => { bossCalDay = Number(b.dataset.bcalday); render(); });
+  all("[data-bcalmove]", b => b.onclick = () => { bossCalMonth += Number(b.dataset.bcalmove); render(); });
+  all("[data-bcalwho]", b => b.onclick = () => { schedFilter.staff = b.dataset.bcalwho; render(); });
+  all("[data-bcaladd]", b => b.onclick = () => { schedEdit = null; schedNewDay = Number(b.dataset.bcaladd); render(); const f = $("vSchedForm"); if (f) f.scrollIntoView({ block: "start" }); });
   on("sc_add", vScheduleSave);
   on("sc_cancel", () => { schedEdit = null; render(); });
   on("sc_copyweek", vCopyWeek);
@@ -1378,6 +1406,7 @@ function vLeaveFormHTML(s) {
 function vTeacherHTML() {
   const v = data.visit;
   const sub = visitSub.teacher;
+  if (sub === "cal") return vTeacherCalHTML();
   if (sub === "shifts") return vTeacherShiftsHTML();
   if (sub === "mine") return vTeacherMineHTML();
   // 還沒回報的排前面（下一件要做的事在最上面），已回報的往後放
@@ -1385,9 +1414,79 @@ function vTeacherHTML() {
     .sort((a, b) => (a.log && a.log.done ? 1 : 0) - (b.log && b.log.done ? 1 : 0) || a.s.slot.localeCompare(b.s.slot));
   const onLeave = v.sessions.filter(s => (s.day || 0) === 0 && s.staff.some(m => m.id === visitStaff && m.leave));
   return `
+    ${vWeekStripHTML()}
     ${mine.map(vTodayCard).join("") || `<div class="card hint">今天沒有排課。到「班表」可以看之後的班，或報名開放中的時段。</div>`}
     ${onLeave.map(s => `<div class="card hint">🛌 ${esc(s.slot)}「${esc(vPlace(s))}」已請假。</div>`).join("")}
     <div class="card hint">📱 這是老師手機上看到的畫面，用來取代「下課後填表單」：<b>到了按打卡拍照，下課在同一堂補上人數</b>。老闆排班、看回報在「老闆後台」。<br>Demo 拍的照片會先在手機上縮小，只存在你這支手機的瀏覽器裡，不會上傳。正式版老師登入後只會看到自己的課，照片存進教室自己的雲端硬碟。</div>`;
+}
+
+// ===== 老師的行事曆：哪一天要上班 =====
+let calMonth = 0;            // 看哪個月（0＝這個月，1＝下個月…）
+let calDay = 0;              // 點選的是哪一天（離今天幾天）
+// 這位老師某一天的班：on 要上的、leave 請假的、wait 等老闆同意的
+function vMyDay(n) {
+  const list = [];
+  data.visit.sessions.forEach(s => { if ((s.day || 0) !== n) return; s.staff.forEach(m => { if (m.id === visitStaff) list.push({ s, m }); }); });
+  list.sort((a, b) => a.s.slot.localeCompare(b.s.slot));
+  return { list, on: list.filter(x => isOn(x.m)).length, leave: list.filter(x => x.m.leave).length, wait: list.filter(x => x.m.pending).length };
+}
+// 「今天」頁最上面：今天有沒有班＋未來 7 天一排
+function vWeekStripHTML() {
+  const t = vMyDay(0), first = t.list.find(x => isOn(x.m));
+  return `
+    <div class="card">
+      <div class="row"><b>${t.on ? `今天要上班：${t.on} 堂` : t.leave ? "今天請假" : "今天沒有班"}</b>
+        <span class="hint">${first ? `第一堂 ${esc(first.s.slot.split("–")[0])}` : ""}</span></div>
+      <div class="weekstrip">
+        ${[0, 1, 2, 3, 4, 5, 6].map(n => { const d = dayDate(n), x = vMyDay(n); return `
+        <button class="daycell ${n === 0 ? "today" : ""} ${x.on ? "work" : ""}" data-calgo="${n}">
+          <span class="dw">${n === 0 ? "今天" : WEEK[d.getDay()]}</span><span class="dn">${d.getDate()}</span>
+          <span class="dc">${x.on ? x.on + " 堂" : x.leave ? "假" : "休"}</span>
+        </button>`; }).join("")}
+      </div>
+    </div>`;
+}
+function vTeacherCalHTML() {
+  const now = dayDate(0), first = new Date(now.getFullYear(), now.getMonth() + calMonth, 1);
+  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const offset = (d) => Math.round((new Date(first.getFullYear(), first.getMonth(), d) - now) / 86400000);
+  let cells = "";
+  for (let i = 0; i < first.getDay(); i++) cells += `<span class="calcell empty"></span>`;
+  let workDays = 0, total = 0;
+  for (let d = 1; d <= days; d++) {
+    const n = offset(d), x = vMyDay(n);
+    if (x.on) { workDays++; total += x.on; }
+    cells += `
+      <button class="calcell ${n === 0 ? "today" : ""} ${x.on ? "work" : ""} ${n === calDay ? "sel" : ""}" data-calday="${n}">
+        <span class="dn">${d}</span>
+        <span class="dc">${x.on ? x.on + " 堂" : x.leave ? "假" : x.wait ? "待" : ""}</span>
+      </button>`;
+  }
+  const sel = vMyDay(calDay), sd = dayDate(calDay);
+  return `
+    <div class="card">
+      <div class="row">
+        <button class="btn" data-calmove="-1" ${calMonth <= -1 ? "disabled" : ""}>‹ 上個月</button>
+        <b>${first.getFullYear()} 年 ${first.getMonth() + 1} 月</b>
+        <button class="btn" data-calmove="1" ${calMonth >= 3 ? "disabled" : ""}>下個月 ›</button>
+      </div>
+      <div class="calgrid calhead">${WEEK.map(w => `<span>${w}</span>`).join("")}</div>
+      <div class="calgrid">${cells}</div>
+      <div class="hint" style="margin-top:8px">這個月要上班 ${workDays} 天，共 ${total} 堂。有顏色的那幾天要上班，點日期看是哪幾堂。</div>
+    </div>
+    <div class="card">
+      <b>${calDay === 0 ? "今天" : calDay === 1 ? "明天" : ""} ${sd.getMonth() + 1}/${sd.getDate()}（${WEEK[sd.getDay()]}）</b>
+      ${sel.list.map(({ s, m }) => `
+      <div class="row" style="margin-top:10px">
+        <div>
+          <div class="name">${esc(s.slot)}</div>
+          <div class="meta">📍 ${esc(vPlace(s))}・${esc(s.type)}</div>
+          ${s.todo ? `<div class="hint">📌 老闆交辦：${esc(s.todo)}</div>` : ""}
+        </div>
+        <span class="pill ${m.leave ? "unpaid" : m.pending ? "gray" : m.role === LEAD_ROLE ? "paid" : "gray"}">${m.leave ? "請假" : m.pending ? "等老闆同意" : esc(m.role) + (m.subFor ? "・代課" : "")}</span>
+      </div>`).join("") || `<div class="meta" style="margin-top:8px">這天沒有班。</div>`}
+      ${sel.on ? `<button class="btn primary" data-calto="${calDay === 0 ? "today" : "shifts"}" style="width:100%;margin-top:12px">${calDay === 0 ? "去打卡" : calDay > 0 ? "到班表填要做什麼／請假" : "看班表"}</button>` : ""}
+    </div>`;
 }
 
 // 可以報名的缺：老闆開放的名額＋有人請假還沒人代的班
@@ -1801,6 +1900,7 @@ function vBossSchedHTML() {
         <div class="filters">
           <button class="btn ${schedView === "list" ? "on" : ""}" data-sview="list">清單</button>
           <button class="btn ${schedView === "week" ? "on" : ""}" data-sview="week">週曆</button>
+          <button class="btn ${schedView === "month" ? "on" : ""}" data-sview="month">月曆</button>
         </div>
       </div>
       <div class="toolbar">
@@ -1810,13 +1910,13 @@ function vBossSchedHTML() {
         <span class="hint">共 ${sessions.length} 堂</span>
         <button class="btn" id="sc_copyweek" style="margin-left:auto">把這 7 天的班複製到下週</button>
       </div>
-      ${schedView === "week" ? week : list}
+      ${schedView === "week" ? week : schedView === "month" ? vBossMonthHTML(people) : list}
     </div>
     <div class="card" id="vSchedForm">
       <b>${ed ? `修改排班：${esc(dayLabel(ed.day || 0))} ${esc(ed.slot)} ${esc(vPlace(ed))}` : "新增排班"}</b>
       <div class="hint">${ed ? "改日期、時間、地點、課程、人數和交辦。要換人：在排班表按老師旁邊的「移除」，再用下面「新增排班」排進同一堂。" : "指定老師，或選「開放報名」讓老師自己在手機上報。"}</div>
       <div class="form">
-        <label class="full">日期<input id="sc_date" type="date" value="${ymd(dayDate(ed ? Math.max(ed.day || 0, 0) : 1))}" min="${ymd(dayDate(0))}"></label>
+        <label class="full">日期<input id="sc_date" type="date" value="${ymd(dayDate(ed ? Math.max(ed.day || 0, 0) : Math.max(schedNewDay == null ? 1 : schedNewDay, 0)))}" min="${ymd(dayDate(0))}"></label>
         <label>開始時間<input id="sc_from" type="time" value="${ef}"></label>
         <label>結束時間<input id="sc_to" type="time" value="${et}"></label>
         <label class="full">地點（可以選，也可以自己打）<input id="sc_place" list="placeList" value="${ed ? esc(vPlace(ed)) : ""}" placeholder="例如：範例幼兒園・乙園">${placeList()}</label>
@@ -1834,6 +1934,71 @@ function vBossSchedHTML() {
       </div>
       ${ed ? "" : `<div class="hint" style="margin-top:6px">同一天、同時段、同地點再加一次，會排進同一堂（例如主教＋助教）。</div>`}
     </div>`;
+}
+
+// 排班管理的「月曆」：整個月誰哪天上班＋每位老師當月統計＋點日期直接調整
+function vBossMonthHTML(people) {
+  const v = data.visit, f = schedFilter;
+  const now = dayDate(0), first = new Date(now.getFullYear(), now.getMonth() + bossCalMonth, 1);
+  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const offset = (d) => Math.round((new Date(first.getFullYear(), first.getMonth(), d) - now) / 86400000);
+  const lo = offset(1), hi = offset(days);
+  const pick = (s) => (!f.staff || s.staff.some(m => m.id === f.staff)) && (!f.place || vPlace(s) === f.place);
+  const inMonth = v.sessions.filter(s => (s.day || 0) >= lo && (s.day || 0) <= hi && pick(s));
+  const lackOf = (s) => (s.open || []).length + s.staff.filter(m => m.leave && !m.leave.covered).length;
+  let cells = "";
+  for (let i = 0; i < first.getDay(); i++) cells += `<span class="calcell empty"></span>`;
+  for (let d = 1; d <= days; d++) {
+    const n = offset(d), list = inMonth.filter(s => (s.day || 0) === n), lack = list.reduce((a, s) => a + lackOf(s), 0);
+    cells += `
+      <button class="calcell ${n === 0 ? "today" : ""} ${list.length ? "work" : ""} ${n === bossCalDay ? "sel" : ""}" data-bcalday="${n}">
+        <span class="dn">${d}</span>
+        <span class="dc">${list.length ? list.length + " 堂" : ""}${lack ? `<i class="lack">缺${lack}</i>` : ""}</span>
+      </button>`;
+  }
+  const sel = inMonth.filter(s => (s.day || 0) === bossCalDay).sort((a, b) => a.slot.localeCompare(b.slot));
+  const sd = dayDate(bossCalDay), selInMonth = bossCalDay >= lo && bossCalDay <= hi;
+  // 每位老師這個月：上班天數、各角色堂數、請假堂數
+  const stat = data.teachers.filter(t => !f.staff || t.id === f.staff).map(t => {
+    const dset = new Set(), byRole = {}; let n = 0, leave = 0;
+    inMonth.forEach(s => s.staff.forEach(m => {
+      if (m.id !== t.id) return;
+      if (m.leave) { leave++; return; }
+      if (m.pending) return;
+      dset.add(s.day || 0); n++; byRole[m.role] = (byRole[m.role] || 0) + 1;
+    }));
+    return { t, days: dset.size, n, byRole, leave };
+  });
+  return `
+      <div class="row" style="margin-top:10px">
+        <button class="btn" data-bcalmove="-1" ${bossCalMonth <= -1 ? "disabled" : ""}>上個月</button>
+        <b>${first.getFullYear()} 年 ${first.getMonth() + 1} 月${f.staff ? "・" + esc(vStaff(f.staff).name) : ""}</b>
+        <button class="btn" data-bcalmove="1" ${bossCalMonth >= 3 ? "disabled" : ""}>下個月</button>
+      </div>
+      <div class="calgrid calhead">${WEEK.map(w => `<span>${w}</span>`).join("")}</div>
+      <div class="calgrid">${cells}</div>
+      <div class="hint" style="margin-top:6px">上面「全部老師」可以換成某一位老師，只看他的班。點日期看那天的班並調整。</div>
+      ${selInMonth ? `
+      <div class="daytitle">${esc(dayLabel(bossCalDay))}：${sel.length} 堂
+        ${bossCalDay >= 0 ? `<button class="btn" style="float:right" data-bcaladd="${bossCalDay}">在這天排班</button>` : ""}</div>
+      ${sel.length ? `
+      <div class="gridtable"><table>
+        <tr><th>時段</th><th>地點／課程</th><th>人員</th><th>狀態</th><th>操作</th></tr>
+        ${sel.map(s => { const lack = lackOf(s); return `
+        <tr><td style="white-space:nowrap">${esc(s.slot)}</td>
+          <td>${esc(vPlace(s))}<div class="meta">${esc(s.type)}${s.todo ? `<br>交辦：${esc(s.todo)}` : ""}</div></td>
+          <td>${people(s, true) || `<span class="meta">—</span>`}</td>
+          <td style="white-space:nowrap"><span class="pill ${lack ? "unpaid" : "paid"}">${lack ? `缺 ${lack} 人` : "已排滿"}</span></td>
+          <td style="white-space:nowrap"><button class="btn" data-sedit="${esc(s.id)}">修改</button> <button class="btn del" data-sdel="${esc(s.id)}">刪除</button></td></tr>`; }).join("")}
+      </table></div>` : `<div class="meta" style="margin-top:6px">這天沒有排班。</div>`}` : ""}
+      <div class="daytitle">${first.getMonth() + 1} 月排班統計</div>
+      <div class="gridtable"><table>
+        <tr><th>老師</th><th>上班天數</th><th>堂數</th>${v.roles.map(r => `<th>${esc(r)}</th>`).join("")}<th>請假堂數</th><th>操作</th></tr>
+        ${stat.map(x => `
+        <tr><td>${esc(x.t.name)}</td><td>${x.days}</td><td>${x.n}</td>${v.roles.map(r => `<td>${x.byRole[r] || 0}</td>`).join("")}<td>${x.leave}</td>
+          <td><button class="btn" data-bcalwho="${f.staff === x.t.id ? "" : esc(x.t.id)}">${f.staff === x.t.id ? "看全部" : "只看他"}</button></td></tr>`).join("")}
+      </table></div>
+      <div class="hint" style="margin-top:6px">這是「排了幾堂」的統計（依排班表）；「實際上了幾堂」看「時段彙總與角色」（依打卡與回報）。</div>`;
 }
 
 function vBossSumHTML() {
