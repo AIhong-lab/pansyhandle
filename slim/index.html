@@ -1,0 +1,3197 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>範例教室｜點名收帳系統 Demo</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<style>
+  :root{
+    --main:#4f46e5; --main-dark:#3730a3; --main-soft:#eef2ff;
+    --ok:#059669; --ok-soft:#ecfdf5;
+    --warn:#d97706; --warn-soft:#fffbeb;
+    --bad:#dc2626; --bad-soft:#fef2f2;
+    --leave:#0284c7; --leave-soft:#f0f9ff;
+    --text:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f5f5f7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+  header{background:var(--main);color:#fff;padding:20px 16px 0}
+  .wrap{max-width:720px;margin:0 auto}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 12px;flex-wrap:wrap}
+  h1{font-size:22px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .badge{font-size:12px;background:#fbbf24;color:#78350f;padding:2px 8px;border-radius:99px;font-weight:700}
+  .sub{font-size:13px;opacity:.85;margin-top:4px}
+  .reset{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .tabs{display:flex;gap:6px;margin-top:16px;overflow-x:auto;scrollbar-width:none;position:relative}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:1 0 auto;padding:12px 10px;border:none;border-radius:10px 10px 0 0;background:var(--main-dark);color:rgba(255,255,255,.75);font-size:15px;font-weight:600;cursor:pointer}
+  .tab.active{background:var(--bg);color:var(--main)}
+  main{padding:16px}
+  .notice{background:var(--warn-soft);border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  select,input[type=number]{padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff}
+  #courseSel{width:100%;margin:10px 0}
+  .hint{font-size:12px;color:var(--muted)}
+  .pill{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600;white-space:nowrap}
+  .pill.paid{background:var(--ok-soft);color:var(--ok)}
+  .pill.unpaid{background:var(--bad-soft);color:var(--bad)}
+  .pill.gray{background:#f3f4f6;color:var(--muted)}
+  .name{font-weight:700;font-size:16px}
+  .meta{font-size:13px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .btn.primary{background:var(--ok);border-color:var(--ok);color:#fff}
+  .btn.dark{background:var(--text);border-color:var(--text);color:#fff}
+  .btn.copy{background:var(--warn-soft);border-color:#fcd34d;color:#92400e}
+  .btn.mark{color:var(--bad);border-color:#fca5a5}
+  .status{min-width:72px;text-align:center}
+  .s-none{background:#f3f4f6;color:var(--muted)}
+  .s-present{background:var(--ok-soft);color:var(--ok);border-color:#6ee7b7}
+  .s-late{background:var(--warn-soft);color:var(--warn);border-color:#fcd34d}
+  .s-leave{background:var(--leave-soft);color:var(--leave);border-color:#7dd3fc}
+  .filters{display:flex;gap:6px}
+  .filters .btn.on{background:var(--main);border-color:var(--main);color:#fff}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+  .kpi .label{font-size:13px;color:var(--muted)}
+  .kpi .num{font-size:24px;font-weight:800;margin-top:4px}
+  .green{color:var(--ok)} .red{color:var(--bad)} .blue{color:var(--main)} .orange{color:var(--warn)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .rule{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:10px;background:var(--main-soft);border-radius:8px;font-size:14px}
+  .rule input{width:90px}
+  .total{display:flex;justify-content:space-between;font-size:15px;padding-top:10px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+  .form input,.form select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff;color:var(--text)}
+  .form .full{grid-column:1/-1}
+  .btn.del{color:var(--bad);border-color:#fca5a5}
+  .planrow{display:flex;gap:8px;margin-top:8px}
+  .planrow input{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px}
+  .subtabs{display:flex;gap:6px;margin-top:10px}
+  .subtabs .btn{flex:1;padding:8px 4px}
+  .subtabs .btn.on,.filters .btn.on{background:var(--main);border-color:var(--main);color:#fff}
+  .weekstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+  .daycell,.calcell{display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:5px 0;cursor:pointer;font-size:12px;color:var(--muted);min-height:54px}
+  .daycell .dn,.calcell .dn{font-size:15px;font-weight:700;color:var(--text)}
+  .daycell .dc,.calcell .dc{font-size:11px;min-height:14px}
+  .daycell.work,.calcell.work{background:var(--main-soft);border-color:var(--main)}
+  .daycell.work .dc,.calcell.work .dc{color:var(--main);font-weight:700}
+  .daycell.today,.calcell.today{box-shadow:inset 0 0 0 2px var(--main)}
+  .calcell.sel{background:var(--main);border-color:var(--main)}
+  .calcell.sel .dn,.calcell.sel .dc{color:#fff}
+  .calcell.empty{border:none;background:transparent;cursor:default}
+  .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+  .calcell .lack{display:block;font-style:normal;color:#c62828;font-weight:700}
+  .calcell.sel .lack{color:#ffe0e0}
+  body.erp .calcell{border-radius:2px;min-height:50px}
+  .calhead span{text-align:center;font-size:12px;color:var(--muted)}
+  .subtabs .btn{font-size:13px}
+  .tab[hidden]{display:none}
+  .tab.tabright{margin-left:auto;flex:0 0 auto}
+  .hero{background:var(--main-soft);border-color:var(--main)}
+  .herotitle{font-size:22px;font-weight:800}
+  .narrow{max-width:460px;margin-left:auto;margin-right:auto}
+  .quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .quick button{text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;font-weight:700;color:var(--text);cursor:pointer}
+  .quick button small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
+  .quick .qi{display:block;font-size:22px;margin-bottom:2px}
+  .noticeitem{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .noticeitem:last-child{border-bottom:none}
+  .nextcard{border:2px solid var(--main)}
+  .seg{display:flex;gap:6px;margin-top:8px}
+  .seg .btn{flex:1;padding:8px 4px}
+  .seg .btn.picked{font-weight:800;box-shadow:inset 0 0 0 2px currentColor}
+  .seg .btn.segclear{flex:0 0 auto;color:var(--muted)}
+  .daytitle{font-weight:700;font-size:14px;color:var(--main);margin:14px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
+  .hbtns{display:flex;flex-direction:column;gap:6px;flex-shrink:0;margin-left:auto}
+  .pick{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer}
+  .pick.on{border-color:var(--main);background:var(--main-soft)}
+  .pick input{accent-color:var(--main);width:18px;height:18px}
+  .phone{max-width:360px;margin:0 auto;border:8px solid #1f2937;border-radius:28px;overflow:hidden;background:#8ea7c8}
+  .lhead{display:flex;align-items:center;gap:8px;background:#26324a;color:#fff;padding:12px 14px;font-size:15px}
+  .lhead .lsub{font-size:11px;opacity:.7;margin-left:auto}
+  .lbody{padding:14px 10px;min-height:300px;display:flex;flex-direction:column;gap:12px}
+  .lmsg{display:flex;gap:6px;align-items:flex-start}
+  .lmsg.me{justify-content:flex-end;align-items:flex-end}
+  .lav{width:34px;height:34px;border-radius:50%;background:var(--main);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+  .lbub{background:#fff;border-radius:16px;padding:9px 12px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-all;max-width:76%}
+  .lmsg.me .lbub{background:#8fe36f}
+  .ltime{font-size:10px;color:#eef2f7;align-self:flex-end;white-space:nowrap;text-align:right}
+  .llink{color:#2563eb;text-decoration:underline}
+  .linput{background:#fff;padding:10px 14px;color:#9ca3af;font-size:13px;border-top:1px solid #d1d5db}
+  .lockbar{display:none;background:#fff;border:2px solid var(--main);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+  .lockbar a{color:var(--main);font-weight:700}
+  .lockbar .loginrow{display:flex;gap:8px;margin:10px 0 6px}
+  .lockbar input{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-transform:uppercase}
+  .lockbar .msg{color:var(--bad);font-size:13px;min-height:18px}
+  html{scrollbar-gutter:stable}
+  body.locked .tabs,body.locked #view,body.locked .hbtns,body.locked .side{pointer-events:none}
+  /* ===== 老闆後台（ERP 樣式）：只在老闆用的頁面套用 ===== */
+  .side{display:none}
+  body.erp{--main:#2563eb;--main-dark:#1e293b;--main-soft:#eff6ff;--bg:#f1f5f9;--line:#dbe2ea;font-size:14px}
+  body.erp header{background:#0f172a;padding:10px 16px 0}
+  body.erp header h1{font-size:17px}
+  body.erp header .sub{display:none}
+  body.erp .hbtns{flex-direction:row}
+  body.erp .reset{padding:4px 10px;font-size:12px}
+  body.erp .tabs{margin-top:10px}
+  body.erp .tab{padding:8px 10px;font-size:13px;border-radius:6px 6px 0 0;background:#1e293b}
+  body.erp .tab.active{background:var(--bg);color:#0f172a}
+  body.erp .wrap{max-width:1180px}
+  body.erp .shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}
+  body.erp .side{display:block;background:#1e293b;border-radius:8px;padding:8px;position:sticky;top:8px}
+  .sidebrand{color:#fff;font-weight:700;padding:8px 10px 10px;border-bottom:1px solid #334155;margin-bottom:6px}
+  .sidebrand span{display:block;font-size:11px;font-weight:400;color:#94a3b8}
+  .navgroup{color:#64748b;font-size:11px;font-weight:700;letter-spacing:.08em;padding:10px 10px 4px}
+  .navitem{display:block;width:100%;text-align:left;border:none;background:transparent;color:#cbd5e1;padding:8px 10px;border-radius:6px;font-size:14px;cursor:pointer;white-space:nowrap}
+  .navitem:hover{background:#334155;color:#fff}
+  .navitem.active{background:var(--main);color:#fff;font-weight:600}
+  .pagehead{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--main);border-radius:6px;padding:10px 14px;margin-bottom:12px}
+  .pagehead .crumb{font-size:12px;color:var(--muted)}
+  .grpbar{display:flex;gap:4px;flex-wrap:wrap;margin:-4px 0 10px}
+  .grpbar .btn{padding:5px 12px}
+  .optrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+  .optrow:first-of-type{border-top:none}
+  .optrow input{width:18px;height:18px;margin-top:2px;flex:0 0 auto}
+  .optrow.off{color:var(--muted)}
+  .pagehead b{font-size:17px}
+  .pagehead .when{font-size:12px;color:var(--muted);white-space:nowrap}
+  body.erp .card,body.erp .kpi{border-radius:6px;padding:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  body.erp .kpi{border-top:3px solid var(--main)}
+  body.erp .kpi .num{font-size:22px}
+  body.erp .btn{border-radius:5px;padding:6px 10px;font-size:13px}
+  body.erp .pill{border-radius:4px}
+  body.erp select,body.erp input{border-radius:5px}
+  body.erp .grid{grid-template-columns:repeat(4,1fr)}
+  body.erp #view > .card.row{margin-bottom:0;border-radius:0;border-top:none;padding:9px 12px;box-shadow:none}
+  body.erp #view > .card.row:nth-child(even){background:#f8fafc}
+  body.erp #view > .card:not(.row) + .card.row{border-top:1px solid var(--line);border-radius:6px 6px 0 0}
+  body.erp #view > .card.row:last-child{border-radius:0 0 6px 6px;margin-bottom:12px}
+  body.erp table{font-size:13px}
+  body.erp th{background:#f1f5f9;color:#334155;padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}
+  body.erp td{padding:8px;vertical-align:top}
+  body.erp tr:nth-child(odd) td{background:#fafcfe}
+  .gridtable{overflow-x:auto;margin-top:8px;border:1px solid var(--line);border-radius:6px}
+  .gridtable table th,.gridtable table td{text-align:left}
+  .gridtable table td:last-child,.gridtable table th:last-child{text-align:right}
+  .todo-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .todo-row:last-child{border-bottom:none}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+  .dashcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .navbadge{display:inline-block;min-width:16px;padding:0 4px;margin-left:6px;border-radius:8px;background:#c62828;color:#fff;font-size:11px;font-weight:700;line-height:16px;text-align:center;vertical-align:1px}
+  .toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:6px;background:#f3f5f7;border:1px solid var(--line)}
+  .toolbar select{padding:5px 6px;font-size:13px}
+  .weekcal td{vertical-align:top;min-width:120px;text-align:left!important}
+  .weekcal th{text-align:left!important}
+  .calitem{border-left:3px solid var(--main);background:#f6f8fb;padding:4px 6px;margin-bottom:4px;font-size:12px}
+  /* 傳統管理系統外觀：方正、灰階、有格線，不用彩色卡片 */
+  body.erp{--main:#2f5d8a;--main-dark:#243342;--main-soft:#e8eef5;--bg:#eceef1;--line:#c5cad2;--text:#1f2328;--muted:#5f6670;font-size:13px;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",Arial,sans-serif}
+  body.erp header{background:#243342;padding:8px 16px 0}
+  body.erp header h1{font-size:15px;font-weight:600}
+  body.erp .badge{background:transparent;color:#c9d3dd;border:1px solid #6b7a89;border-radius:2px;font-weight:400;font-size:11px}
+  body.erp .reset{border-radius:2px;border-color:#6b7a89;color:#dfe6ec}
+  body.erp .tabs{gap:2px;margin-top:8px}
+  body.erp .tab{border-radius:2px 2px 0 0;background:#34475a;color:#c9d3dd;font-weight:400;padding:7px 10px}
+  body.erp .tab.active{background:var(--bg);color:var(--text);font-weight:600}
+  body.erp main{padding:12px 16px}
+  body.erp .notice{background:#fbf8e8;border:1px solid #ddd3a0;border-radius:2px;color:#5c5326;font-size:12px;padding:6px 10px;margin-bottom:10px}
+  body.erp .side{background:#fff;border:1px solid var(--line);border-radius:2px;padding:0}
+  body.erp .sidebrand{color:var(--text);background:#f3f5f7;border-bottom:1px solid var(--line);margin:0;padding:8px 10px;font-size:13px}
+  body.erp .sidebrand span{color:var(--muted)}
+  body.erp .navgroup{color:var(--muted);background:#f3f5f7;border-top:1px solid var(--line);border-bottom:1px solid var(--line);letter-spacing:0;font-weight:600;padding:5px 10px;margin-top:0}
+  body.erp .navitem{color:var(--text);border-radius:0;padding:7px 10px 7px 18px;font-size:13px;border-left:3px solid transparent}
+  body.erp .navitem:hover{background:#f0f3f6;color:var(--text)}
+  body.erp .navitem.active{background:var(--main-soft);color:var(--main);font-weight:600;border-left-color:var(--main)}
+  body.erp .pagehead{border:none;border-bottom:2px solid var(--main);border-radius:0;background:transparent;padding:2px 0 6px;margin-bottom:10px}
+  body.erp .pagehead b{font-size:15px}
+  body.erp .card,body.erp .kpi{border-radius:2px;box-shadow:none;padding:10px;margin-bottom:10px}
+  body.erp .grid{gap:0;border:1px solid var(--line);background:#fff;margin-bottom:10px}
+  body.erp .grid .kpi{border:none;border-right:1px solid var(--line);margin:0;padding:8px 10px}
+  body.erp .grid .kpi:last-child{border-right:none}
+  body.erp .kpi .label{font-size:12px}
+  body.erp .kpi .num{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  body.erp .blue{color:var(--text)}
+  body.erp .btn{border-radius:2px;border-color:#aeb5bf;background:#f6f7f9;color:var(--text);font-weight:400;padding:5px 10px;font-size:12px}
+  body.erp .btn:hover{background:#eceff3}
+  body.erp .btn.primary,body.erp .btn.dark,body.erp .btn.on,body.erp .filters .btn.on{background:var(--main);border-color:var(--main);color:#fff}
+  body.erp .btn.copy{background:#f6f7f9;border-color:#aeb5bf;color:var(--text)}
+  body.erp .btn.del,body.erp .btn.mark{background:#fff;color:#a12626;border-color:#d3a5a5}
+  body.erp .pill{background:transparent!important;padding:0;border-radius:0;font-weight:600;font-size:12px}
+  body.erp .pill::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;background:currentColor;vertical-align:1px}
+  body.erp .name{font-size:13px;font-weight:600}
+  body.erp .meta,body.erp .hint{font-size:12px}
+  body.erp select,body.erp input{border-radius:2px;border-color:#aeb5bf;font-size:13px;padding:6px 8px}
+  body.erp .form label{font-size:12px}
+  body.erp .rule{border-radius:2px;background:#f3f5f7;font-size:13px}
+  body.erp .planrow input{font-size:13px;padding:6px 8px;border-radius:2px}
+  body.erp .gridtable{border-radius:0;border:none}
+  body.erp table{border-collapse:collapse}
+  body.erp th{background:#e6eaef;color:var(--text);font-weight:600;font-size:12px;padding:6px 8px;border:1px solid var(--line)}
+  body.erp td{padding:6px 8px;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+  body.erp tr:nth-child(odd) td{background:#fff}
+  body.erp tr:hover td{background:#f4f7fa}
+  body.erp #view > .card.row{padding:6px 10px}
+  body.erp #view > .card.row:nth-child(even){background:#fff}
+  body.erp #view > .card:not(.row) + .card.row{border-radius:0}
+  body.erp #view > .card.row:last-child{border-radius:0}
+  body.erp .todo-row{padding:6px 0}
+  body.erp .dot{border-radius:0;width:7px;height:7px}
+  body.erp .daytitle{color:var(--text)}
+  body.erp .total{font-size:13px}
+  @media (max-width:860px){
+    body.erp nav.side{background:#fff;padding:0;gap:0;border-radius:2px;display:grid;grid-template-columns:repeat(5,1fr);overflow:visible}
+    body.erp nav.side .navitem{width:auto;border-left:none;border-bottom:3px solid transparent;padding:8px 2px;text-align:center;white-space:normal;font-size:12px;border-right:1px solid var(--line)}
+    body.erp .navitem.active{border-bottom-color:var(--main)}
+    body.erp .grid .kpi:nth-child(2n){border-right:none}
+    body.erp .grid .kpi:nth-child(n+3){border-top:1px solid var(--line)}
+  }
+  @media (max-width:860px){
+    body.erp .shell{display:block}
+    body.erp .side{position:static;display:flex;gap:4px;overflow-x:auto;padding:6px;margin-bottom:12px;scrollbar-width:none}
+    body.erp .side::-webkit-scrollbar{display:none}
+    .sidebrand,.navgroup{display:none}
+    .navitem{width:auto;flex:0 0 auto;padding:8px 10px;font-size:13px}
+    body.erp .grid{grid-template-columns:1fr 1fr}
+    .dashcols{grid-template-columns:1fr}
+  }
+  body.locked #view{opacity:.7}
+  .photobox{display:none;position:fixed;inset:0;z-index:95;background:rgba(17,24,39,.88);align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:16px}
+  .photobox.show{display:flex}
+  .photobox img{max-width:100%;max-height:78vh;border-radius:10px;background:#fff}
+  .photobox .cap{color:#fff;font-size:14px;text-align:center}
+  .thumbbtn{padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;line-height:0}
+  .thumbbtn img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+  #tourBlock{display:none;position:fixed;inset:0;z-index:90}
+  #tourHole{display:none;position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(17,24,39,.6);outline:3px solid #fbbf24;pointer-events:none;transition:all .25s}
+  #tourTip{display:none;position:fixed;z-index:92;left:12px;right:12px;max-width:440px;margin:0 auto;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+  .tour-step{font-size:12px;font-weight:700;color:var(--main);margin-bottom:2px}
+  @media (max-width:480px){.grid{grid-template-columns:1fr}.tab{font-size:13px}.form{grid-template-columns:1fr}.grid.g2{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>範例教室 <span class="badge">Demo 展示版</span></h1>
+        <div class="sub">課程點名 × 學生收費 × 老師結算 × 月報表</div>
+      </div>
+      <div class="hbtns">
+        <button class="reset" id="tourBtn">▶ 6 步導覽</button>
+        <button class="reset" id="resetBtn">重置範例</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="home" data-for="pub teacher">首頁</button>
+      <button class="tab" data-tab="signup" data-for="pub">我要報名</button>
+      <button class="tab" data-tab="checkin" data-for="teacher">班表</button>
+      <button class="tab" data-tab="dash" data-for="boss">老闆後台</button>
+      <button class="tab tabright" data-tab="login" data-for="pub teacher boss" id="loginTab">登入</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="lockbar" id="lockBar">🔒 <b>輸入試玩帳號，就能開始操作</b>
+    <div class="loginrow">
+      <input id="loginCode" type="text" placeholder="試玩帳號，例如 A01-XXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20">
+      <button class="btn primary" id="loginBtn" type="button">開始試玩</button>
+    </div>
+    <div class="msg" id="loginMsg"></div>
+    還沒有帳號？到 Threads 留言「點名」，我私訊給你 👉 <a href="https://www.threads.net/@rick.dad" target="_blank" rel="noopener">@rick.dad</a></div>
+  <div class="notice">⚠️ 以下課程、學員、老師、金額都是<b>範例假資料</b>，正式版會照教室實際的課程、收費與老師拆帳方式調整。
+    <div id="trackNote" style="display:none;margin-top:6px">🔎 試玩期間會記錄你看了哪些功能（只記代號，不記姓名電話），只用來了解你的需求。</div></div>
+  <div class="shell">
+    <nav class="side" id="side">
+      <div class="sidebrand">範例教室<span>管理後台</span></div>
+      <button class="navitem" data-tab="dash" data-grp="today">今天</button>
+      <button class="navitem" data-tab="b_sched" data-grp="sched">排班</button>
+      <button class="navitem" data-tab="attend" data-grp="stu">學生</button>
+      <button class="navitem" data-tab="teacher" data-grp="money">結算</button>
+      <button class="navitem" data-tab="admin" data-grp="set">設定</button>
+    </nav>
+    <section id="view"></section>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+<div id="tourBlock"></div>
+<div id="tourHole"></div>
+<div id="tourTip"></div>
+<div class="photobox" id="photoBox"><img id="photoImg" alt="打卡照片"><div class="cap" id="photoCap"></div><button class="btn" id="photoClose" type="button">關閉</button></div>
+
+<script>
+// ===== 範例資料（全部為虛構） =====
+// 範例裡的日期都用「今天往前／往後幾天」算，Demo 放多久都不會過期
+const sampleMD = (offset, withWeek) => {
+  const d = new Date(); d.setDate(d.getDate() + offset);
+  return `${d.getMonth() + 1}/${d.getDate()}` + (withWeek ? `（${"日一二三四五六"[d.getDay()]}）` : "");
+};
+const SAMPLE = {
+  // 選配模組的開關（Demo 預設關閉，老闆後台「設定 → 方案與選配」可以打開）
+  opts: { line: false, adv: false },
+  // mode: "pct" 照實收學費抽成給老師 / "hour" 按堂給固定鐘點費
+  teachers: [
+    { id: "t1", name: "王老師", mode: "pct",  value: 60,   settled: false },
+    { id: "t2", name: "李老師", mode: "hour", value: 1500, settled: false },
+    { id: "t3", name: "陳老師", mode: "pct",  value: 50,   settled: true  }
+  ],
+  courses: [
+    { id: "c1", name: "週六繪本手作課", time: "每週六 14:00", fee: 650, teacher: "t1", sessions: 1, cap: 4 },
+    { id: "c2", name: "週日水彩速寫班", time: "每週日 10:00", fee: 800, teacher: "t2", sessions: 1, cap: 6 },
+    { id: "c3", name: "大人繪本夜讀會", time: "每週四 19:30", fee: 350, teacher: "t3", sessions: 1, cap: 0 }
+  ],
+  // cap: 名額上限（0 = 不限）
+  // status: none 未點名 / present 出席 / late 遲到 / leave 請假
+  // code: 報名時給的 4 碼查詢碼（家長查詢／取消用） / wait: true = 候補
+  records: [
+    { id: "r1",  code: "1001", course: "c1", name: "林小晴", phone: "0900-000-001", paid: true,  method: "轉帳", note: "自備剪刀", status: "present" },
+    { id: "r2",  code: "1002", course: "c1", name: "陳宇軒", phone: "0900-000-002", paid: false, method: "現金", note: "現場收現金", status: "present" },
+    { id: "r3",  code: "1003", course: "c1", name: "張恩齊", phone: "0900-000-003", paid: true,  method: "轉帳", note: "改約下週補課", status: "leave" },
+    { id: "r4",  code: "1004", course: "c1", name: "黃品妍", phone: "0900-000-004", paid: false, method: "轉帳", note: "尚未回報帳號後五碼", status: "none" },
+    { id: "r5",  code: "1005", course: "c2", name: "吳承恩", phone: "0900-000-005", paid: true,  method: "轉帳", note: "", status: "present" },
+    { id: "r6",  code: "1006", course: "c2", name: "李沐晨", phone: "0900-000-006", paid: true,  method: "現金", note: "", status: "late" },
+    { id: "r7",  code: "1007", course: "c2", name: "王語彤", phone: "0900-000-007", paid: false, method: "轉帳", note: "說月底一起繳", status: "none" },
+    { id: "r8",  code: "1008", course: "c3", name: "許家豪", phone: "0900-000-008", paid: true,  method: "轉帳", note: "", status: "present" },
+    { id: "r9",  code: "1009", course: "c3", name: "鄭雅文", phone: "0900-000-009", paid: true,  method: "現金", note: "", status: "present" },
+    { id: "r10", code: "1010", course: "c3", name: "蔡佳穎", phone: "0900-000-010", paid: false, method: "轉帳", note: "", status: "none" },
+    { id: "r11", code: "1011", course: "c1", name: "周子晴", phone: "0900-000-011", paid: false, method: "轉帳", note: "", status: "none", wait: true }
+  ],
+  // 老師打卡＋課後回報（老師到外面的園所上課；全部為虛構）
+  // sessions: 今天的課，一堂可以有多位老師，各有身分（主教／助教）
+  // logs: 一筆＝「哪一堂＋哪位老師」；inAt 打卡時間、done 已回報
+  // base: 這個月今天以前已經累計的時段數與行政時數（示範用）
+  // 公佈欄：to＝all 全部／teacher 只給老師／public 只放公開首頁
+  notices: [
+    { id: "n1", to: "all",     pin: true,  date: sampleMD(-2), text: `${sampleMD(17, true)}教室大掃除，當天教室課程停課一次。` },
+    { id: "n2", to: "teacher", pin: false, date: sampleMD(-1), text: `下個月的教案請在 ${sampleMD(7)} 前放到共用資料夾。` },
+    { id: "n3", to: "public",  pin: false, date: sampleMD(-5), text: `新一期課程 ${sampleMD(12)} 開放報名，舊生優先。` }
+  ],
+  visit: {
+    venues: [
+      { id: "v1", name: "範例公托・甲園" },
+      { id: "v2", name: "範例幼兒園・乙園" },
+      { id: "v3", name: "範例國小安親班・丙校" }
+    ],
+    sessions: [
+      { id: "gy1", day: -1, slot: "09:00–09:50", venue: "v1", type: "公托美術",   expect: 12, staff: [{ id: "t1", role: "主教" }], todo: "" },
+      { id: "gy2", day: -1, slot: "14:00–14:50", venue: "v2", type: "幼兒園美術", expect: 20, staff: [{ id: "t3", role: "主教" }, { id: "t2", role: "助教" }], todo: "" },
+      // day: 0 今天、1 明天、2 後天…（Demo 用「離今天幾天」記，才不會隔天打開就沒課）
+      // todo: 老闆排班時寫的交辦（選填）；老師自己填的「今天要做什麼」記在 logs 的 plan
+      { id: "g1", day: 0, slot: "09:00–09:50", venue: "v1", type: "公托美術",       expect: 12, staff: [{ id: "t1", role: "主教" }, { id: "t2", role: "助教" }], todo: "" },
+      { id: "g2", day: 0, slot: "10:30–11:20", venue: "v2", type: "幼兒園彩陶",     expect: 18, staff: [{ id: "t1", role: "主教" }], todo: "記得把上週燒好的作品帶去發還" },
+      { id: "g3", day: 0, slot: "14:00–14:50", venue: "v2", type: "幼兒園美術",     expect: 20, staff: [{ id: "t3", role: "主教" }, { id: "t2", role: "助教" }], todo: "" },
+      { id: "g4", day: 0, slot: "16:30–17:20", venue: "v3", type: "國小安親班美術", expect: 15, staff: [{ id: "t3", role: "主教" }], todo: "" },
+      // leave: 請假（covered＝代課老師）；subFor: 幫誰代課；open: 老闆開放、還沒人報的名額；place: 自己打的地點
+      { id: "g5", day: 1, slot: "09:00–09:50", venue: "v1", type: "公托美術",       expect: 12, staff: [{ id: "t1", role: "主教", leave: { reason: "家裡有事", covered: "t2" } }, { id: "t2", role: "主教", subFor: "t1" }], todo: "" },
+      { id: "g6", day: 1, slot: "14:00–14:50", venue: "v3", type: "國小安親班美術", expect: 15, staff: [{ id: "t1", role: "主教" }, { id: "t3", role: "助教", leave: { reason: "看診" } }], todo: "" },
+      { id: "g7", day: 2, slot: "10:30–11:20", venue: "v2", type: "幼兒園彩陶",     expect: 18, staff: [{ id: "t1", role: "主教" }], open: [{ role: "助教" }], todo: "" },
+      { id: "g8", day: 2, slot: "15:00–15:50", place: "範例社區活動中心", type: "親子手作體驗", expect: 10, staff: [], open: [{ role: "主教" }], todo: "第一次去這個場地，請提早 15 分鐘到" }
+    ],
+    roles: ["主教", "助教"],
+    // 老闆自己訂的規則（都可以在後台改）：
+    // punchEarly 上課前幾分鐘才能打卡（0＝不限制）、approve 老師請假／報名／自己加班要不要老闆同意、geo 打卡時記錄位置
+    settings: { punchEarly: 0, approve: false, geo: false },
+    // 每個角色一個時段給多少（老闆自己填；沒填就不算金額）
+    rates: {},
+    logs: [
+      { session: "gy1", staff: "t1", inAt: "08:50", photo: true, done: true, actual: 12, makeup: 0, topic: "手指點畫", note: "", plan: "手指點畫，帶廣告顏料" },
+      { session: "gy2", staff: "t3", inAt: "13:48", photo: true, done: true, actual: 18, makeup: 1, topic: "紙杯偶", note: "一位小朋友提早離開", plan: "紙杯偶" },
+      { session: "gy2", staff: "t2", inAt: "13:52", photo: true, done: true, note: "", plan: "協助剪貼" },
+      { session: "g1", staff: "t1", inAt: "08:52", photo: true, done: true, actual: 11, makeup: 0, topic: "葉子拓印", note: "", plan: "葉子拓印，帶拓印顏料和圖畫紙" },
+      { session: "g1", staff: "t2", inAt: "08:55", photo: true, done: false, plan: "協助發材料、幫忙拍課堂照片" },
+      { session: "g6", staff: "t1", plan: "紙盤動物，先備好紙盤 15 個" }
+    ],
+    admin: [],
+    base: {
+      t1: { lead: 13, assist: 0, admin: 0 },
+      t2: { lead: 6,  assist: 8, admin: 4 },
+      t3: { lead: 11, assist: 2, admin: 1.5 }
+    }
+  }
+};
+
+const STORE_KEY = "classroom_demo_v3";
+const STATUS = {
+  none:    { text: "未點名", cls: "s-none" },
+  present: { text: "出席",   cls: "s-present" },
+  late:    { text: "遲到",   cls: "s-late" },
+  leave:   { text: "請假",   cls: "s-leave" }
+};
+const NEXT = { none: "present", present: "late", late: "leave", leave: "none" };
+
+let data = load();
+let tab = "home";
+let courseId = data.courses[0] ? data.courses[0].id : null;
+let payFilter = "all";
+let adminTab = "student";   // 後台：student 學員 / course 課程 / teacher 老師
+let editing = null;         // 正在編輯的資料 id（null = 新增）
+let presetCourse = null;    // 從點名頁按「新增學員」時預設的課程
+
+// ===== 存取（瀏覽器暫存，只為了 Demo 重新整理後不消失） =====
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (!d.opts) d.opts = { line: false, adv: false };
+      if (!d.notices) d.notices = JSON.parse(JSON.stringify(SAMPLE.notices));
+      // 舊版暫存沒有老師打卡資料，或還是舊格式（老師名單分兩份）：換成新的範例
+      if (!d.visit || d.visit.staff || !d.visit.settings) d.visit = JSON.parse(JSON.stringify(SAMPLE.visit));
+      if (!d.visit.roles) d.visit.roles = ["主教", "助教"];
+      // 舊版範例課程寫死日期（會過期）：還沒被改過的就換成每週固定時間
+      const oldTime = { "11/28 14:00": "每週六 14:00", "11/29 10:00": "每週日 10:00", "12/04 19:30": "每週四 19:30" };
+      (d.courses || []).forEach(c => { if (oldTime[c.time]) c.time = oldTime[c.time]; });
+      if (!d.visit.sessions.some(x => "day" in x)) {                       // 舊版暫存沒有排班：補上範例的後幾天
+        d.visit.sessions.forEach(x => { x.day = 0; if (!("todo" in x)) x.todo = ""; });
+        SAMPLE.visit.sessions.filter(x => x.day > 0 && !d.visit.sessions.some(y => y.id === x.id))
+          .forEach(x => d.visit.sessions.push(JSON.parse(JSON.stringify(x))));
+      }
+      return d;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(SAMPLE));
+}
+function save() {
+  data._ver = Date.now();                                // 這份資料的版本（多台裝置同步時比新舊用）
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {}
+  syncPush();
+}
+
+// ===== 小工具 =====
+const $ = (id) => document.getElementById(id);
+const money = (n) => "NT$" + Math.round(n).toLocaleString("zh-TW");
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const courseOf = (id) => data.courses.find(c => c.id === id);
+const teacherOf = (id) => data.teachers.find(t => t.id === id);
+const digits = (s) => String(s || "").replace(/\D/g, "");
+const allOf = (id) => data.records.filter(r => r.course === id);                 // 正取＋候補
+const recordsOf = (id) => data.records.filter(r => r.course === id && !r.wait);  // 正取（點名、收費、結算都只算正取）
+const waitOf = (id) => data.records.filter(r => r.course === id && r.wait);      // 候補（照報名先後）
+const capOf = (c) => Math.max(Math.floor(Number(c.cap) || 0), 0);                // 0 = 不限名額
+const seatsLeft = (c) => capOf(c) ? Math.max(capOf(c) - recordsOf(c.id).length, 0) : Infinity;
+const newCode = () => String(Math.floor(1000 + Math.random() * 9000));
+function seatText(c) {
+  const n = recordsOf(c.id).length, w = waitOf(c.id).length;
+  if (!capOf(c)) return `已報名 ${n} 人`;
+  return `已報名 ${n}／${capOf(c)} 人` + (w ? `・候補 ${w} 人` : "");
+}
+// 有空位就照順序把候補的人遞補成正取，回傳被遞補的姓名
+function promote(cid) {
+  const c = courseOf(cid), up = [];
+  if (!c) return up;
+  while (seatsLeft(c) > 0) {
+    const w = waitOf(cid)[0];
+    if (!w) break;
+    w.wait = false; up.push(w.name);
+  }
+  return up;
+}
+const upText = (up) => up.length ? `，候補的 ${up.join("、")} 已自動遞補` : "";
+const collectedOf = (c) => recordsOf(c.id).filter(r => r.paid).length * c.fee;
+
+// 計算某堂課老師應得
+function teacherShare(c) {
+  const t = teacherOf(c.teacher);
+  if (t.mode === "pct") return Math.round(collectedOf(c) * t.value / 100);
+  return c.sessions * t.value;
+}
+function ruleText(t) {
+  return t.mode === "pct" ? `實收學費的 ${t.value}%` : `每堂 ${money(t.value)}`;
+}
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).catch(() => copyFallback(text));
+  }
+  return copyFallback(text);
+}
+function copyFallback(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+  return Promise.resolve();
+}
+
+// ===== 專屬試玩連結與試玩紀錄 =====
+// TRACK_URL 是 Rick 的 Google Apps Script 網址；空白時不鎖、不記錄（跟以前一樣）
+const TRACK_URL = "https://script.google.com/macros/s/AKfycbyQDb2O85ix-2nybh9TNE0OoiIFhfjJwGxAKEaptyFWQwTVRCLeGz41mKCJDljIqCYLxg/exec";
+const CODE_KEY = "classroom_demo_code";
+const sid = Math.random().toString(36).slice(2, 10);
+const t0 = Date.now();
+let demoCode = null, evq = [], evCount = 0;
+
+function track(type, detail) {
+  if (!TRACK_URL || !demoCode || ++evCount > 300) return;
+  evq.push({ type, detail: detail == null ? "" : String(detail).slice(0, 80), sec: Math.round((Date.now() - t0) / 1000) });
+  if (evq.length >= 20) flushTrack();
+}
+function flushTrack() {
+  if (!TRACK_URL || !demoCode || !evq.length) return;
+  const body = JSON.stringify({ r: demoCode, sid, events: evq.splice(0) });
+  try {
+    fetch(TRACK_URL, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body }).catch(() => {});
+  } catch (e) {}
+}
+setInterval(flushTrack, 5000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { track("leave", "離開頁面"); flushTrack(); }
+});
+
+// 問 Apps Script 這個代號有沒有效：true／false；連不上或超過 4 秒回 null（不擋人）
+async function checkCode(code, ms) {
+  const ctrl = window.AbortController ? new AbortController() : null;
+  const timer = setTimeout(() => ctrl && ctrl.abort(), ms || 4000);
+  try {
+    const res = await fetch(TRACK_URL + "?r=" + encodeURIComponent(code), ctrl ? { signal: ctrl.signal } : {});
+    return (await res.json()).ok === true;
+  } catch (e) { return null; }
+  finally { clearTimeout(timer); }
+}
+function lockDemo() {
+  evq.length = 0;                                       // 無效代號：還沒送出的紀錄丟掉
+  if (tourStep >= 0) {                                  // 導覽播到一半也收掉
+    tourStep = -1;
+    $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "none";
+  }
+  demoCode = null;
+  try { localStorage.removeItem(CODE_KEY); } catch (e) {}
+  document.body.classList.add("locked");
+  $("trackNote").style.display = "none";
+  $("lockBar").style.display = "block";
+  tab = "home"; render();                               // 鎖住時只顯示公開首頁
+}
+// 鎖住時輸入試玩帳號登入
+async function loginDemo() {
+  const code = $("loginCode").value.trim().toUpperCase();
+  if (!code) { $("loginMsg").textContent = "請輸入試玩帳號"; return; }
+  $("loginBtn").disabled = true; $("loginMsg").textContent = "確認中…";
+  // 自己按登入的人願意等：最多等 15 秒，沒回應自動再試一次，不用使用者重按
+  let ok = await checkCode(code, 15000);
+  if (ok === null) { $("loginMsg").textContent = "連線比較慢，再試一次中…"; ok = await checkCode(code, 15000); }
+  $("loginBtn").disabled = false;
+  if (ok === true) { $("loginMsg").textContent = ""; $("loginCode").value = ""; unlockDemo(code, "輸入帳號"); toast("登入成功，可以開始試玩了"); }
+  else $("loginMsg").textContent = ok === false ? "帳號不對，請再確認一次（注意中間的 - ）" : "現在連不上，請稍後再按一次";
+}
+function unlockDemo(code, how) {
+  demoCode = code;
+  try { localStorage.setItem(CODE_KEY, code); } catch (e) {}
+  document.body.classList.remove("locked");
+  $("lockBar").style.display = "none";
+  $("trackNote").style.display = "block";
+  track("open", how + "｜" + (innerWidth < 600 ? "手機" : "電腦"));
+  if (!canOpen(role(), tab)) tab = homeOf(role());      // 解鎖後回到這個身分自己的首頁
+  render();
+  syncPull();
+  maybeAutoTour();
+}
+async function initAccess() {
+  if (!TRACK_URL) { maybeAutoTour(); return; }          // 還沒接上：照常開放
+  const fromLink = new URLSearchParams(location.search).get("r");
+  let code = (fromLink || "").trim().toUpperCase(), saved = "";
+  try { saved = localStorage.getItem(CODE_KEY) || ""; } catch (e) {}
+  if (!code) code = saved;
+  if (!code) { lockDemo(); return; }
+  // 有代號就馬上打開，背景再向 Apps Script 確認（不讓人等）；確認是無效代號才鎖住
+  unlockDemo(code, code === saved && !fromLink ? "回訪" : "點連結進來");
+  if (await checkCode(code) === false) lockDemo();
+}
+
+// ===== 多台裝置同步（只給展示用的 TEST 帳號；其他試玩帳號的資料只留在自己的裝置，不上傳） =====
+const SYNC_CODE = "TEST";
+let syncTimer = null, syncBusy = false, syncStale = false;   // syncStale：資料已換新、畫面還沒重畫（對方正在打字）
+const isTyping = () => { const ae = document.activeElement; return !!(ae && ae.closest && ae.closest("#view") && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)); };
+const canSync = () => !!TRACK_URL && demoCode === SYNC_CODE;
+function syncPush() {
+  if (!canSync()) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    const body = JSON.stringify({ r: demoCode, sid, ver: data._ver, state: JSON.stringify(data) });
+    if (body.length > 90000) return;
+    try {
+      fetch(TRACK_URL, { method: "POST", mode: "no-cors", keepalive: body.length < 60000, headers: { "Content-Type": "text/plain;charset=utf-8" }, body }).catch(() => {});
+    } catch (e) {}
+  }, 1200);
+}
+async function syncPull() {
+  if (!canSync() || syncBusy || document.visibilityState === "hidden") return;
+  syncBusy = true;
+  try {
+    const res = await fetch(TRACK_URL + "?r=" + encodeURIComponent(demoCode) + "&state=1&t=" + Date.now());
+    const j = await res.json();
+    // 後端有回版本號＝同步功能已開：在提示列說明一次
+    if (j && "ver" in j && !$("syncNote")) $("trackNote").insertAdjacentHTML("beforeend", `<div id="syncNote">🔄 展示帳號：你在這台改的資料，會同步到用同一個帳號登入的其他裝置（照片除外，約 10 秒內）。</div>`);
+    if (j && j.state && Number(j.ver) > (Number(data._ver) || 0)) {
+      const d = JSON.parse(j.state);
+      if (d && d.visit && d.visit.settings && Array.isArray(d.teachers)) {
+        data = d;
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {}
+        // 正在填東西：資料先換新（等一下存檔才不會蓋掉別台的修改），畫面等離開那一格再重畫
+        if (isTyping()) syncStale = true;
+        else if (tourStep < 0) render();
+      }
+    }
+  } catch (e) {} finally { syncBusy = false; }
+}
+setInterval(syncPull, 8000);
+document.addEventListener("focusout", () => setTimeout(() => { if (syncStale && !isTyping()) { syncStale = false; if (tourStep < 0) render(); } }, 0));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncPull(); });
+
+// ===== LINE 訊息內容（點名、收費、結算、LINE 預覽共用） =====
+const SITE_URL = location.origin + location.pathname;
+// 訊息裡的連結：有專屬試玩代號就帶上，點開才不會被鎖住
+const siteLink = (hash) => SITE_URL + (demoCode ? "?r=" + encodeURIComponent(demoCode) : "") + "#" + hash;
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSclbTg23wJyzxN9H2t7mrpcQpN9sCR-cKXeAkhSrV3z4k4-qbBjusyXH82xGBnf8qPWr_19qzzwQhU/pubhtml";
+const BANK = "範例銀行（000）帳號 0000-1234-5678（示範用）";
+function remindText(r) {
+  const c = courseOf(r.course);
+  return `${r.name} 您好，提醒您「${c.name}」（${c.time}）的課程費用 ${money(c.fee)} 尚未收到。` +
+    (r.method === "轉帳" ? "轉帳後麻煩回傳帳號後五碼，謝謝！" : "上課當天現場繳交即可，謝謝！");
+}
+function slipText(t) {
+  const courses = data.courses.filter(c => c.teacher === t.id);
+  const lines = courses.map(c => {
+    const list = recordsOf(c.id);
+    const arr = list.filter(r => r.status === "present" || r.status === "late").length;
+    return `・${c.name}（${c.time}）出席 ${arr}/${list.length}，實收 ${money(collectedOf(c))}，應得 ${money(teacherShare(c))}`;
+  });
+  const owed = courses.reduce((s, c) => s + teacherShare(c), 0);
+  return `${t.name} 您好，這是本月的課程結算：\n${lines.join("\n")}\n計算方式：${ruleText(t)}\n本月合計：${money(owed)}\n有問題再跟我說，謝謝！`;
+}
+function signupText(r) {
+  const c = courseOf(r.course);
+  const t = teacherOf(c.teacher);
+  const codeLine = r.code ? `\n查詢碼：${r.code}（查詢或取消報名用）` : "";
+  if (r.wait) return `【範例教室】${r.name} 已排入候補（第 ${waitOf(c.id).indexOf(r) + 1} 位）\n課程：${c.name}\n時間：${c.time}\n` +
+    `這堂課目前額滿。有人取消時系統會自動遞補並通知您，遞補前不用繳費。` + codeLine;
+  return `【範例教室】${r.name} 報名成功 🎉\n課程：${c.name}\n時間：${c.time}\n老師：${t ? t.name : "待定"}\n費用：${money(c.fee)}\n` +
+    (r.paid ? "繳費：已收到，謝謝！" :
+      r.method === "轉帳" ? `繳費：請轉帳到 ${BANK}，完成後回傳帳號後五碼。` : "繳費：上課當天現場繳交即可。") +
+    `\n要請假直接在這裡回覆「請假」就好。` + codeLine;
+}
+function beforeClassText(r) {
+  const c = courseOf(r.course);
+  const t = teacherOf(c.teacher);
+  return `【範例教室】${r.name} 您好，提醒您明天有「${c.name}」（${c.time}，${t ? t.name : "老師"}）。\n` +
+    (r.paid ? "" : `費用 ${money(c.fee)} 還沒收到，${r.method === "轉帳" ? "轉帳後回傳後五碼即可" : "當天現場繳交即可"}。\n`) +
+    `不能來的話回覆「請假」，系統會自動幫您登記。`;
+}
+function rollText() {
+  const c = courseOf(courseId) || data.courses[0];
+  if (!c) return "目前沒有課程，請先到後台新增。";
+  return `老師好！今天要點名的課程：\n${c.name}（${c.time}）共 ${recordsOf(c.id).length} 位學員\n👇 點這裡直接打開點名頁\n${siteLink("attend")}`;
+}
+
+// ===== 畫面：我要報名（學員／家長端） =====
+let signupCourse = null;
+let signupDone = null;   // 剛報名成功的紀錄 id 陣列
+let lookup = null;       // 查詢我的報名：{ phone, code }
+
+function renderSignup() {
+  if (!data.courses.length) {
+    $("view").innerHTML = `<div class="card hint">目前沒有開放報名的課程，請到「老闆後台 → 基本資料 → 課程」新增。</div>`;
+    return;
+  }
+  if (signupDone) {
+    const recs = signupDone.map(id => data.records.find(r => r.id === id)).filter(Boolean);
+    if (recs.length) {
+      const c = courseOf(recs[0].course);
+      $("view").innerHTML = `
+        <div class="card" style="text-align:center">
+          <div style="font-size:40px">${recs.every(r => r.wait) ? "🕒" : "✅"}</div>
+          <div class="name">${recs.every(r => r.wait) ? "已排入候補" : "報名成功！"}</div>
+          <div class="meta">${esc(c.name)}（${esc(c.time)}）</div>
+          <div class="meta">${recs.map(r => `${esc(r.name)}（${r.wait ? "候補第 " + (waitOf(c.id).indexOf(r) + 1) + " 位" : "正取"}）`).join("、")}</div>
+        </div>
+        <div class="card" style="text-align:center">
+          <div class="meta">您的查詢碼</div>
+          <div class="name" style="font-size:28px;letter-spacing:4px">${esc(recs[0].code || "")}</div>
+          <div class="hint">之後想查報名有沒有成功、或要取消，用「電話＋查詢碼」自己查就好，不用再問老師。</div>
+        </div>
+        <div class="hint" style="margin:0 2px 8px">送出的同時，報名人會在 LINE 收到這則通知：</div>
+        ${phoneHTML([{ who: "bot", text: signupText(recs[0]) }])}
+        <div class="actions" style="justify-content:center;margin-top:14px">
+          <button class="btn" id="suAgain">再報名一筆</button>
+          <button class="btn" id="suLookup">查詢／取消報名</button>
+          <button class="btn primary" id="suGoAttend">到「今日點名」看名單</button>
+        </div>`;
+      $("suAgain").onclick = () => { signupDone = null; render(); };
+      $("suLookup").onclick = () => {
+        lookup = { phone: recs[0].phone, code: recs[0].code || "" };
+        signupDone = null; render();
+        $("lookupCard").scrollIntoView({ block: "center" });
+      };
+      $("suGoAttend").onclick = () => { signupDone = null; courseId = c.id; tab = "attend"; render(); window.scrollTo(0, 0); };
+      return;
+    }
+    signupDone = null;
+  }
+  if (!courseOf(signupCourse)) signupCourse = data.courses[0].id;
+
+  $("view").innerHTML = `
+    <div class="card hint">📱 這是<b>學員／家長</b>看到的報名頁。點 LINE 選單或掃 QR Code 就能打開，不用再用 Google 表單。名額滿了自動排候補，報完可以自己查詢、取消。</div>
+    <div class="card" id="signupCourses">
+      <b>① 選擇課程</b>
+      ${data.courses.map(c => {
+        const t = teacherOf(c.teacher);
+        return `
+        <label class="pick ${c.id === signupCourse ? "on" : ""}">
+          <input type="radio" name="su_course" value="${esc(c.id)}" ${c.id === signupCourse ? "checked" : ""}>
+          <div style="flex:1">
+            <div class="name">${esc(c.name)}</div>
+            <div class="meta">${esc(c.time)}・${esc(t ? t.name : "老師待定")}・${seatText(c)}</div>
+            ${capOf(c) ? (seatsLeft(c) > 0 ? `<span class="pill paid">剩 ${seatsLeft(c)} 位</span>` : `<span class="pill unpaid">額滿・可排候補</span>`) : ""}
+          </div>
+          <b class="blue">${money(c.fee)}</b>
+        </label>`;
+      }).join("")}
+    </div>
+    <div class="card" id="signupForm">
+      <b>② 填寫資料</b>
+      <div class="hint">一次可以幫全家報名，每位各填一格。</div>
+      <div class="form">
+        <div class="full" id="su_names">
+          <label>學員姓名<input type="text" class="su_name" placeholder="例如：王小明"></label>
+        </div>
+        <div class="full"><button class="btn" id="su_more" type="button">＋ 再加一位</button></div>
+        <label>聯絡電話<input id="su_phone" type="tel" placeholder="0900-000-000"></label>
+        <label>付款方式<select id="su_method"><option value="轉帳">轉帳</option><option value="現金">現場付現金</option></select></label>
+        <label class="full">備註（選填）<input id="su_note" type="text" placeholder="例如：需要借用畫具"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn primary" id="su_submit">送出報名</button>
+      </div>
+    </div>
+    <div class="card" id="lookupCard">
+      <b>③ 查詢／取消我的報名</b>
+      <div class="hint">輸入報名時的電話和查詢碼。試玩可以用 0900-000-004、查詢碼 1004。</div>
+      <div class="form">
+        <label>聯絡電話<input id="lk_phone" type="tel" value="${esc(lookup ? lookup.phone : "")}" placeholder="0900-000-000"></label>
+        <label>查詢碼<input id="lk_code" type="text" inputmode="numeric" maxlength="4" value="${esc(lookup ? lookup.code : "")}" placeholder="4 碼數字"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn primary" id="lk_go">查詢</button>
+      </div>
+      ${lookupHTML()}
+    </div>`;
+
+  document.querySelectorAll("[name=su_course]").forEach(i => {
+    i.onchange = () => {
+      signupCourse = i.value;
+      document.querySelectorAll(".pick").forEach(p => p.classList.toggle("on", p.contains(i)));
+    };
+  });
+  $("su_more").onclick = () => {
+    const n = document.querySelectorAll(".su_name").length + 1;
+    const lab = document.createElement("label");
+    lab.style.marginTop = "8px";
+    lab.innerHTML = `第 ${n} 位學員姓名<input type="text" class="su_name" placeholder="姓名">`;
+    $("su_names").appendChild(lab);
+    lab.querySelector("input").focus();
+  };
+  $("su_submit").onclick = () => {
+    const names = [...document.querySelectorAll(".su_name")].map(i => i.value.trim()).filter(Boolean);
+    const phone = val("su_phone");
+    const c = courseOf(signupCourse);
+    if (!names.length) { toast("請至少填一位學員姓名"); return; }
+    if (!phone) { toast("請填聯絡電話，才能用 LINE／電話通知您"); return; }
+    if (digits(phone).length < 8) { toast("電話好像少了幾碼，請再確認一次"); return; }
+    // 擋重複：同一張表填兩次、或同電話同姓名已經報過這堂課
+    const twice = names.find((n, i) => names.indexOf(n) !== i);
+    if (twice) { toast(`「${twice}」填了兩次，請刪掉一格`); return; }
+    const had = names.find(n => allOf(c.id).some(r => r.name === n && digits(r.phone) === digits(phone)));
+    if (had) { track("try", "擋下重複報名"); toast(`${had} 已經報過「${c.name}」，不用重複報名`); return; }
+    const method = val("su_method"), note = val("su_note");
+    const code = newCode();   // 同一次送出的家人共用一組查詢碼
+    signupDone = names.map(name => {
+      const id = uid("r");
+      const wait = seatsLeft(c) <= 0;   // 名額滿了就排候補
+      data.records.push({ id, code, course: c.id, name, phone, paid: false, method, note, status: "none", wait });
+      return id;
+    });
+    const nWait = signupDone.filter(id => data.records.find(r => r.id === id).wait).length;
+    lineRec = signupDone[0]; lineType = "signup";
+    track("try", `報名表送出 ${names.length} 位` + (nWait ? `（候補 ${nWait}）` : ""));
+    save(); render(); window.scrollTo(0, 0);
+    toast(nWait ? `名額已滿，${nWait} 位先排候補` : `已報名 ${names.length} 位`);
+  };
+
+  // 查詢／取消我的報名
+  $("lk_go").onclick = () => {
+    const phone = val("lk_phone"), code = val("lk_code");
+    if (!phone || !code) { toast("請填電話和查詢碼"); return; }
+    lookup = { phone, code };
+    track("try", "查詢我的報名");
+    render();
+    $("lookupCard").scrollIntoView({ block: "center" });
+  };
+  document.querySelectorAll("[data-cancel]").forEach(b => {
+    b.onclick = () => {
+      const r = data.records.find(x => x.id === b.dataset.cancel);
+      const c = courseOf(r.course);
+      if (!confirm(`確定取消 ${r.name} 的「${c.name}」嗎？` + (r.paid ? "\n已繳的費用請直接聯絡教室，系統不會自動退費。" : ""))) return;
+      data.records = data.records.filter(x => x.id !== r.id);
+      const up = promote(c.id);
+      track("try", "自己取消報名");
+      save(); render();
+      $("lookupCard").scrollIntoView({ block: "center" });
+      toast(`已取消 ${r.name} 的報名` + upText(up));
+    };
+  });
+}
+
+// 查詢結果（要電話＋查詢碼都對才看得到）
+function lookupHTML() {
+  if (!lookup) return "";
+  const found = data.records.filter(r => r.code && r.code === lookup.code && digits(r.phone) === digits(lookup.phone));
+  if (!found.length) return `<div class="notice" style="margin-top:12px">查不到這組電話和查詢碼的報名紀錄，請再確認一次。（取消後的紀錄也不會顯示）</div>`;
+  return found.map(r => {
+    const c = courseOf(r.course);
+    return `
+      <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid #e5e7eb">
+        <div>
+          <div class="name">${esc(r.name)}
+            <span class="pill ${r.wait ? "gray" : "paid"}">${r.wait ? "候補第 " + (waitOf(c.id).indexOf(r) + 1) + " 位" : "正取"}</span>
+            ${r.wait ? "" : `<span class="pill ${r.paid ? "paid" : "unpaid"}">${r.paid ? "已繳" : "未繳"} ${money(c.fee)}</span>`}
+          </div>
+          <div class="meta">${esc(c.name)}（${esc(c.time)}）</div>
+        </div>
+        <button class="btn del" data-cancel="${r.id}">取消報名</button>
+      </div>`;
+  }).join("") + `<div class="hint" style="margin-top:10px">取消後，名額會自動給候補的人。已繳的費用請直接聯絡教室，系統不會自動退費。</div>`;
+}
+
+// ===== 畫面：LINE 通知預覽 =====
+let lineType = "signup";
+let lineRec = null;
+let lineTeacher = null;
+const LINE_TYPES = [
+  ["signup", "報名成功"],
+  ["before", "課前提醒"],
+  ["remind", "催繳提醒"],
+  ["roll", "老師傳「點名」"],
+  ["slip", "老師結算單"]
+];
+
+function phoneHTML(msgs) {
+  return `
+    <div class="phone">
+      <div class="lhead"><span>‹</span><b>範例教室</b><span class="lsub">官方帳號</span></div>
+      <div class="lbody">
+        ${msgs.map(m => m.who === "me"
+          ? `<div class="lmsg me"><span class="ltime">已讀<br>10:02</span><div class="lbub">${esc(m.text)}</div></div>`
+          : `<div class="lmsg"><div class="lav">範</div><div class="lbub">${esc(m.text).replace(/(https?:\/\/\S+)/g, '<span class="llink">$1</span>')}</div><span class="ltime">10:02</span></div>`
+        ).join("")}
+      </div>
+      <div class="linput">輸入訊息</div>
+    </div>`;
+}
+
+function renderLine() {
+  if (!data.records.find(r => r.id === lineRec)) lineRec = data.records[0] ? data.records[0].id : null;
+  if (!teacherOf(lineTeacher)) lineTeacher = data.teachers[0] ? data.teachers[0].id : null;
+  const r = data.records.find(x => x.id === lineRec);
+  const t = teacherOf(lineTeacher);
+  const needRec = ["signup", "before", "remind"].includes(lineType);
+
+  let msgs = [], picker = "";
+  if (needRec) {
+    if (!r) msgs = [{ who: "bot", text: "目前沒有學員資料，請先到「我要報名」或後台新增。" }];
+    else if (lineType === "signup") msgs = [{ who: "bot", text: signupText(r) }];
+    else if (lineType === "before") msgs = [{ who: "bot", text: beforeClassText(r) }, { who: "me", text: "請假" }, { who: "bot", text: `收到！已幫 ${r.name} 登記請假，老師點名時會看到 👍` }];
+    else msgs = r.paid ? [{ who: "bot", text: `${r.name} 已經繳費，不需要催繳 😊\n（換一位「未繳」的學員看看）` }] : [{ who: "bot", text: remindText(r) }];
+    picker = `<label>學員<select id="ln_rec">${data.records.map(x => opt(x.id, `${x.name}（${courseOf(x.course).name}・${x.wait ? "候補" : x.paid ? "已繳" : "未繳"}）`, lineRec)).join("")}</select></label>`;
+  } else if (lineType === "roll") {
+    msgs = [{ who: "me", text: "點名" }, { who: "bot", text: rollText() }];
+  } else {
+    msgs = t ? [{ who: "bot", text: slipText(t) }] : [{ who: "bot", text: "目前沒有老師資料。" }];
+    picker = `<label>老師<select id="ln_teacher">${data.teachers.map(x => opt(x.id, x.name, lineTeacher)).join("")}</select></label>`;
+  }
+
+  const who = { signup: "學員／家長", before: "學員／家長", remind: "學員／家長", roll: "老師", slip: "老師" }[lineType];
+  $("view").innerHTML = `
+    <div class="card">
+      <div class="row"><b>LINE 自動通知預覽</b><span class="pill gray">收件人：${who}</span></div>
+      <div class="hint" style="margin-top:4px"><span class="pill gray">選配功能</span>　LINE 自動發送是選配，要用教室自己的 LINE 官方帳號。沒有加選也能用：按下面的「複製這則訊息」，自己貼到 LINE 就好。</div>
+      <div class="filters" style="flex-wrap:wrap;margin-top:10px">
+        ${LINE_TYPES.map(([k, n]) => `<button class="btn ${lineType === k ? "on" : ""}" data-ltype="${k}">${n}</button>`).join("")}
+      </div>
+      ${picker ? `<div class="form" style="grid-template-columns:1fr">${picker}</div>` : ""}
+    </div>
+    ${phoneHTML(msgs)}
+    <div class="actions" style="justify-content:center;margin-top:12px">
+      <button class="btn copy" id="ln_copy">複製這則訊息</button>
+    </div>`;
+
+  document.querySelectorAll("[data-ltype]").forEach(b => { b.onclick = () => { lineType = b.dataset.ltype; track("line", b.textContent); render(); }; });
+  if ($("ln_rec")) $("ln_rec").onchange = (e) => { lineRec = e.target.value; render(); };
+  if ($("ln_teacher")) $("ln_teacher").onchange = (e) => { lineTeacher = e.target.value; render(); };
+  $("ln_copy").onclick = () => {
+    track("try", "複製 LINE 訊息");
+    const text = msgs.filter(m => m.who === "bot").map(m => m.text).join("\n\n");
+    copyText(text).then(() => toast("已複製，可以貼到 LINE 了"));
+  };
+}
+
+// ===== 畫面：老師打卡（到園所打卡拍照＋課後回報，取代課後回報表單） =====
+let visitView = "teacher";   // teacher 老師視角 / boss 老闆視角
+let visitStaff = null;       // 目前示範的老師（正式版登入後自動帶出）
+let visitEdit = null;        // 正在修改回報的「場次|老師」
+let visitLeave = null;       // 正在填請假原因的場次
+const visitSub = { teacher: "today", boss: "today" };   // 每個角色裡的小分頁
+// 打卡照片：在手機上先縮小（長邊 1280、縮圖 240），存在這支手機的瀏覽器裡（IndexedDB），
+// 重新整理也看得到；不上傳。正式版會存進教室自己的雲端硬碟。
+const visitPhotos = {};      // 已載入的照片："場次|老師" → { thumb, full }（網址），null＝沒有照片
+const photoBusy = {};        // 正在處理或讀取的照片
+const PHOTO_DB = "classroom_demo_photos", PHOTO_MAX = 1280, THUMB_MAX = 240, PHOTO_Q = 0.72;
+let photoDbP = null;
+function photoDb() {
+  if (!photoDbP) photoDbP = new Promise((res, rej) => {
+    try {
+      const rq = indexedDB.open(PHOTO_DB, 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore("p");
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    } catch (e) { rej(e); }
+  });
+  return photoDbP;
+}
+async function photoPut(key, val) {
+  try {
+    const db = await photoDb();
+    await new Promise((res, rej) => { const tx = db.transaction("p", "readwrite"); tx.objectStore("p").put(val, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  } catch (e) {}
+}
+async function photoGet(key) {
+  try {
+    const db = await photoDb();
+    return await new Promise(res => { const rq = db.transaction("p").objectStore("p").get(key); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); });
+  } catch (e) { return null; }
+}
+async function photoClearAll() {
+  Object.keys(visitPhotos).forEach(k => { const v = visitPhotos[k]; if (v) { URL.revokeObjectURL(v.thumb); URL.revokeObjectURL(v.full); } delete visitPhotos[k]; });
+  try { const db = await photoDb(); db.transaction("p", "readwrite").objectStore("p").clear(); } catch (e) {}
+}
+async function loadImage(file) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e) {} }
+  return await new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(u); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error("讀不到照片")); };
+    img.src = u;
+  });
+}
+function scaleTo(src, max) {
+  const w = src.width, h = src.height, k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(b => res(b), "image/jpeg", PHOTO_Q));
+}
+async function shrinkPhoto(file) {
+  const src = await loadImage(file);
+  const full = await scaleTo(src, PHOTO_MAX), thumb = await scaleTo(src, THUMB_MAX);
+  if (src.close) src.close();
+  if (!full || !thumb) throw new Error("壓縮失敗");
+  return { full, thumb };
+}
+function setPhoto(key, rec) {
+  const old = visitPhotos[key];
+  if (old) { URL.revokeObjectURL(old.thumb); URL.revokeObjectURL(old.full); }
+  visitPhotos[key] = rec ? { thumb: URL.createObjectURL(rec.thumb), full: URL.createObjectURL(rec.full) } : null;
+}
+// 畫面需要某張照片時才去讀（讀完再重畫一次）
+function wantPhoto(key) {
+  if (key in visitPhotos || photoBusy[key]) return;
+  photoBusy[key] = "load";
+  photoGet(key).then(rec => { delete photoBusy[key]; setPhoto(key, rec); if (tab === "checkin") render(); });
+}
+function photoThumbHTML(key, size) {
+  wantPhoto(key);
+  const p = visitPhotos[key], st = `width:${size}px;height:${size}px`;
+  if (!p) return `<span class="pill gray">📷 ${photoBusy[key] === "shrink" ? "照片處理中…" : "已拍照"}</span>`;
+  return `<button class="thumbbtn" type="button" data-photo="${esc(key)}"><img src="${p.thumb}" alt="打卡照片" style="${st}"></button>`;
+}
+function openPhoto(key) {
+  const p = visitPhotos[key];
+  if (!p) return;
+  const [sid, st] = key.split("|"), s = vSession(sid);
+  $("photoImg").src = p.full;
+  $("photoCap").textContent = `${vStaff(st).name}・${s.slot}・${vPlace(s)}・打卡 ${(vLog(sid, st) || {}).inAt || ""}`;
+  $("photoBox").classList.add("show");
+  track("try", "看打卡照片");
+}
+// 老師名單只有一份：基本資料裡的老師（排班、打卡、結算共用）
+const vStaff = (id) => data.teachers.find(s => s.id === id) || { id, name: "（已刪除的老師）" };
+const vVenue = (id) => data.visit.venues.find(v => v.id === id);
+// 上課地點：固定名單裡的園所，或排班時自己打的地點
+const vPlace = (s) => s.place || (vVenue(s.venue) || {}).name || "（未填地點）";
+const LEAD_ROLE = "主教";    // 這個角色負責填實到人數；其他角色只要打卡
+const vSession = (id) => data.visit.sessions.find(s => s.id === id);
+const vLog = (sid, st) => data.visit.logs.find(l => l.session === sid && l.staff === st);
+const vKey = (sid, st) => sid + "|" + st;
+const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const num = (v) => Math.max(Math.floor(Number(v) || 0), 0);
+const todayMD = () => { const d = new Date(); return (d.getMonth() + 1) + "/" + d.getDate(); };
+
+// 今天每一筆「哪一堂＋哪位老師」
+// day 省略＝今天；傳 "all" 取全部（含之後幾天的排班）
+function vDuties(day) {
+  const out = [];
+  data.visit.sessions.forEach(s => {
+    if (day !== "all" && (s.day || 0) !== (day || 0)) return;
+    s.staff.forEach(m => { if (isOn(m)) out.push({ s, m, log: vLog(s.id, m.id) }); });
+  });
+  return out.sort((a, b) => (a.s.day || 0) - (b.s.day || 0) || a.s.slot.localeCompare(b.s.slot));
+}
+const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+const dayDate = (n) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + (n || 0)); return d; };
+const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+function dayLabel(n) {
+  const d = dayDate(n), md = (d.getMonth() + 1) + "/" + d.getDate() + "（" + WEEK[d.getDay()] + "）";
+  return n === 0 ? "今天 " + md : n === 1 ? "明天 " + md : md;
+}
+// 這個人這一堂算不算在班上：請假、還在等老闆同意的不算
+const isOn = (m) => !m.leave && !m.pending;
+const vSet = () => data.visit.settings;
+// "09:00–09:50" → [540, 590]（分鐘）
+const slotMin = (slot) => slot.split("–").map(t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; });
+// 這位老師在同一天有沒有時間重疊的班（回傳撞到的那一堂）
+function vClash(st, day, slot, exceptSid) {
+  const [a, b] = slotMin(slot);
+  return data.visit.sessions.find(x => x.id !== exceptSid && (x.day || 0) === day &&
+    x.staff.some(m => m.id === st && !m.leave) && (() => { const [c, d] = slotMin(x.slot); return a < d && c < b; })());
+}
+// 老師填的「這一堂要做什麼」＋老闆排班時寫的交辦
+function vPlanHTML(s, st, log) {
+  return `
+    ${s.todo ? `<div class="hint" style="margin-top:8px">📌 老闆交辦：${esc(s.todo)}</div>` : ""}
+    <div class="planrow">
+      <input id="v_plan_${esc(s.id)}" data-planin="${esc(s.id)}" value="${esc(log && log.plan || "")}" placeholder="${(s.day || 0) === 0 ? "今天" : "這一堂"}要做什麼？例如：葉子拓印，帶顏料" maxlength="80">
+      <button class="btn" type="button" data-plan="${esc(s.id)}">儲存</button>
+    </div>`;
+}
+function vSavePlan(sid, quiet) {
+  const el = $("v_plan_" + sid);
+  if (!el) return;
+  const text = el.value.trim();
+  let log = vLog(sid, visitStaff);
+  if (!log && !text) return;
+  if (!log) { log = { session: sid, staff: visitStaff }; data.visit.logs.push(log); }
+  if ((log.plan || "") === text) { if (!quiet) toast("已記下，老闆後台看得到"); return; }
+  log.plan = text;
+  track("try", "老師填要做什麼");
+  save();
+  if (!quiet) toast(text ? "已記下，老闆後台看得到" : "已清空");
+}
+const planLine = (d) => d.log && d.log.plan
+  ? `<div class="meta">預計：${esc(d.log.plan)}</div>`
+  : `<div class="meta" style="color:var(--warn)">尚未填寫預計內容</div>`;
+// 某位老師這個月的累計：各角色時段數（已回報的才算，含今天以前）＋行政時數
+function vMonth(st) {
+  const b = data.visit.base[st] || { lead: 0, assist: 0, admin: 0 };
+  const r = { byRole: { "主教": b.lead || 0, "助教": b.assist || 0 }, admin: b.admin || 0 };
+  vDuties("all").forEach(d => { if (d.m.id === st && (d.s.day || 0) <= 0 && d.log && d.log.done) r.byRole[d.m.role] = (r.byRole[d.m.role] || 0) + 1; });
+  const d = new Date(), ym = d.getFullYear() + "-" + (d.getMonth() + 1);
+  data.visit.admin.forEach(a => { if (a.staff === st && (!a.ym || a.ym === ym)) r.admin += Number(a.hours) || 0; });
+  r.admin = Math.round(r.admin * 100) / 100;
+  return r;
+}
+// 依老闆設定的「每時段金額」算小計；任何一個用到的角色沒設定就回傳 null（不自己假設金額）
+function vSlotPay(m) {
+  const rates = data.visit.rates || {};
+  let sum = 0, any = false;
+  for (const role of Object.keys(m.byRole)) {
+    const n = m.byRole[role] || 0;
+    if (!n) continue;
+    if (!(Number(rates[role]) > 0)) return null;
+    sum += n * Number(rates[role]); any = true;
+  }
+  if (m.admin > 0) { if (!(Number(rates["行政"]) > 0)) return null; sum += m.admin * Number(rates["行政"]); any = true; }
+  return any ? Math.round(sum) : 0;
+}
+// 還要多久才能打卡（分鐘）；0＝現在可以
+function vPunchWait(s) {
+  const early = Number(vSet().punchEarly) || 0;
+  if (!early || (s.day || 0) !== 0) return (s.day || 0) > 0 ? -1 : 0;
+  const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+  return Math.max(slotMin(s.slot)[0] - early - now, 0);
+}
+function vCheckin(sid, st, file) {
+  const s = vSession(sid);
+  if ((s.day || 0) !== 0) { toast("這一堂不是今天的課，還不能打卡"); return; }
+  const wait = vPunchWait(s);
+  if (wait > 0) { toast(`還沒到打卡時間：上課前 ${vSet().punchEarly} 分鐘才開放`); return; }
+  let log = vLog(sid, st);
+  if (!log) { log = { session: sid, staff: st }; data.visit.logs.push(log); }
+  log.inAt = nowHM(); log.photo = true;
+  // 只照實記下「比上課時間晚幾分鐘」，要不要扣錢由老闆自己決定，系統不代算
+  const nowD = new Date(), lateMin = nowD.getHours() * 60 + nowD.getMinutes() - slotMin(s.slot)[0];
+  if (lateMin > 0) log.late = lateMin; else delete log.late;
+  const key = vKey(sid, st);
+  if (file) {
+    photoBusy[key] = "shrink";
+    setPhoto(key, null);
+    const tmp = URL.createObjectURL(file);               // 先用原圖馬上顯示，壓縮好再換掉
+    visitPhotos[key] = { thumb: tmp, full: tmp };
+    shrinkPhoto(file)
+      .then(rec => { setPhoto(key, rec); return photoPut(key, rec); })
+      .catch(() => { visitPhotos[key] = null; toast("照片讀不到，但打卡已經記下了"); })
+      .finally(() => {
+        delete photoBusy[key];
+        // 壓縮好只換掉那張小圖，不整頁重畫，才不會清掉老師正在填的回報
+        const img = document.querySelector(`[data-photo="${key}"] img`);
+        if (img && visitPhotos[key]) img.src = visitPhotos[key].thumb;
+        else if (tab === "checkin") render();
+      });
+  } else {
+    setPhoto(key, null);
+  }
+  // 老闆有開「打卡記錄位置」才問定位；拿不到也不擋打卡
+  if (vSet().geo) {
+    log.geo = "定位中";
+    const done = (v) => { log.geo = v; save(); if (tab === "checkin" || tab === "b_today") render(); };
+    if (!navigator.geolocation) done("未取得位置");
+    else navigator.geolocation.getCurrentPosition(
+      (p) => done(p.coords.latitude.toFixed(4) + ", " + p.coords.longitude.toFixed(4)),
+      () => done("未取得位置"), { timeout: 6000, maximumAge: 60000 });
+  } else delete log.geo;
+  track("try", "老師打卡拍照");
+  save(); render(); toast(log.late ? `已打卡 ${log.inAt}（比上課時間晚 ${lateText(log.late)}）` : `已打卡 ${log.inAt}`);
+}
+const lateText = (m) => m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ""}` : `${m} 分鐘`;
+const lateHTML = (log) => log && log.late ? ` <span class="pill unpaid">晚 ${lateText(log.late)}</span>` : "";
+function vUnpunch(sid) {
+  const log = vLog(sid, visitStaff);
+  if (!log || log.done) return;
+  if (!confirm("確定取消這一堂的打卡嗎？照片也會一起移除。")) return;
+  delete log.inAt; delete log.photo; delete log.geo; delete log.late;
+  const key = vKey(sid, visitStaff);
+  setPhoto(key, null);
+  photoDb().then(db => db.transaction("p", "readwrite").objectStore("p").delete(key)).catch(() => {});
+  track("try", "老師取消打卡");
+  save(); render(); toast("已取消打卡");
+}
+function vNudgeText(d) {
+  return `${vStaff(d.m.id).name} 您好，今天 ${d.s.slot}「${vPlace(d.s)}」的課` +
+    (d.log && d.log.inAt ? "已打卡，但還沒填課後回報" : "還沒打卡，也還沒回報") +
+    `，麻煩打開打卡頁補上，謝謝！\n${siteLink("checkin")}`;
+}
+
+let schedFilter = { range: "all", staff: "", place: "" };   // 排班表篩選
+let schedView = "list";      // list 清單 / week 週曆
+let schedEdit = null;        // 正在修改的排班
+let schedNewDay = null;      // 從月曆按「在這天排班」時，表單預設的日期
+let bossCalMonth = 0;        // 老闆月曆看哪個月
+let bossCalDay = 0;          // 老闆月曆點選的日期
+let bossDay = 0;             // 到班與回報看哪一天
+let sumDetail = null;        // 時段彙總：正在看誰的明細
+
+function renderCheckin() {
+  const v = data.visit;
+  if (!data.teachers.some(t => t.id === visitStaff)) visitStaff = (data.teachers[0] || {}).id;
+  const head = visitSub.teacher === "today" ? vTodayHeadHTML() : `
+    <div class="card">
+      <div class="subtabs" style="margin-top:0">
+        ${[["cal", "行事曆"], ["shifts", "班表"], ["mine", "我的紀錄"]]
+          .map(([k, n]) => `<button class="btn ${visitSub.teacher === k ? "on" : ""}" data-vsub="${k}">${n}</button>`).join("")}
+      </div>
+      ${role() === "teacher" ? "" : `
+      <div class="row" style="margin-top:8px"><span class="hint">我是（Demo 才需要選）</span>
+        <select id="vWho" style="flex:1;max-width:55%;padding:6px 8px">
+          ${data.teachers.map(s => `<option value="${esc(s.id)}" ${s.id === visitStaff ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
+        </select>
+      </div>`}
+    </div>`;
+  $("view").innerHTML = visitView === "teacher" ? head + vTeacherHTML() + (visitSub.teacher === "today" ? vTodayAttendHTML() : "") : vBossHTML();
+  const all = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
+  const on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
+
+  // ---- 老師手機 ----
+  all("[data-vsub]", b => b.onclick = () => { visitSub.teacher = b.dataset.vsub; visitEdit = visitLeave = null; track("tab", "老師打卡：老師－" + b.textContent); render(); });
+  all("[data-hgo]", b => b.onclick = () => { const [t2, sub] = b.dataset.hgo.split("|"); track("tab", "今天→" + b.textContent.trim().slice(0, 8)); goTab(t2, sub); });
+  all("[data-attgo]", b => b.onclick = () => { courseId = b.dataset.attgo; track("tab", "今天→學生點名"); goTab("attend"); });
+  if ($("vWho")) $("vWho").onchange = (e) => { visitStaff = e.target.value; visitEdit = visitLeave = null; render(); };
+  all("[data-shot]", i => i.onchange = () => { if (i.files && i.files[0]) vCheckin(i.dataset.shot, visitStaff, i.files[0]); });
+  all("[data-fake]", b => b.onclick = () => vCheckin(b.dataset.fake, visitStaff, null));
+  all("[data-early]", b => b.onclick = () => toast(`還沒到打卡時間：上課前 ${vSet().punchEarly} 分鐘才開放`));
+  all("[data-unpunch]", b => b.onclick = () => vUnpunch(b.dataset.unpunch));
+  all("[data-report]", b => b.onclick = () => {
+    const sid = b.dataset.report, s = vSession(sid), log = vLog(sid, visitStaff);
+    const me = s.staff.find(m => m.id === visitStaff && isOn(m));
+    if (me.role === LEAD_ROLE) {
+      const raw = $("v_actual_" + sid).value.trim(), topic = $("v_topic_" + sid).value.trim();
+      if (raw === "") { toast("請填實到人數"); return; }
+      if (!topic) { toast("請填課程主題"); return; }
+      log.actual = num(raw); log.makeup = num($("v_makeup_" + sid).value); log.topic = topic;
+    }
+    log.note = $("v_note_" + sid).value.trim();
+    vSavePlan(sid, true);
+    log.done = true; visitEdit = null;
+    track("try", "老師課後回報");
+    save(); render(); toast("已回報，這一堂會算進本月時段");
+  });
+  all("[data-redo]", b => b.onclick = () => { visitEdit = vKey(b.dataset.redo, visitStaff); render(); });
+  on("vAdminAdd", () => {
+    const h = Number($("v_ah").value), what = $("v_an").value.trim();
+    if (!(h > 0)) { toast("請填行政時數"); return; }
+    const d = new Date();
+    v.admin.push({ id: "a" + Date.now(), staff: visitStaff, hours: Math.round(h * 100) / 100, what,
+      date: (d.getMonth() + 1) + "/" + d.getDate(), ym: d.getFullYear() + "-" + (d.getMonth() + 1) });
+    track("try", "老師填行政時數");
+    save(); render(); toast("已記下行政時數");
+  });
+  all("[data-adel]", b => b.onclick = () => { v.admin = v.admin.filter(a => a.id !== b.dataset.adel); save(); render(); });
+  all("[data-photo]", b => b.onclick = () => openPhoto(b.dataset.photo));
+  // 「要做什麼」：按儲存、或打完離開那一格，都會自動存（不重畫，才不會清掉旁邊填到一半的回報）
+  all("[data-plan]", b => b.onclick = () => vSavePlan(b.dataset.plan, false));
+  all("[data-planin]", i => i.onchange = () => vSavePlan(i.dataset.planin, true));
+  all("[data-leave]", b => b.onclick = () => { visitLeave = b.dataset.leave; render(); const i = $("v_leave_" + visitLeave); if (i) i.focus(); });
+  all("[data-leavecancel]", b => b.onclick = () => { visitLeave = null; render(); });
+  all("[data-leaveok]", b => b.onclick = () => {
+    const inp = $("v_leave_" + b.dataset.leaveok), reason = inp.value.trim();
+    if (!reason) { toast("請先填請假原因"); inp.focus(); return; }
+    vLeave(b.dataset.leaveok, reason, $("v_leaveall_" + b.dataset.leaveok) && $("v_leaveall_" + b.dataset.leaveok).checked);
+  });
+  all("[data-unleave]", b => b.onclick = () => {
+    const m = vSession(b.dataset.unleave).staff.find(x => x.id === visitStaff && ((x.leave && !x.leave.covered) || x.leaveReq));
+    if (m) { delete m.leave; delete m.leaveReq; save(); render(); toast("已取消請假"); }
+  });
+  all("[data-unjoin]", b => b.onclick = () => { vRejectJoin(b.dataset.unjoin, visitStaff); save(); render(); toast("已取消申請"); });
+  all("[data-take]", b => b.onclick = () => vTake(...b.dataset.take.split("|")));
+  // 行事曆
+  all("[data-calgo]", b => b.onclick = () => { calDay = Number(b.dataset.calgo); calMonth = dayDate(calDay).getMonth() === dayDate(0).getMonth() ? 0 : 1; visitSub.teacher = "cal"; track("try", "老師看行事曆"); render(); });
+  all("[data-calday]", b => b.onclick = () => { calDay = Number(b.dataset.calday); render(); });
+  all("[data-calmove]", b => b.onclick = () => { calMonth += Number(b.dataset.calmove); render(); });
+  all("[data-calto]", b => b.onclick = () => { visitSub.teacher = b.dataset.calto; render(); window.scrollTo(0, 0); });
+  on("ss_add", vSelfAdd);
+
+  // ---- 老闆後台 ----
+  if ($("bossDay")) $("bossDay").onchange = (e) => { bossDay = Number(e.target.value); render(); };
+  all("[data-nudge]", b => b.onclick = () => {
+    const [sid, st] = b.dataset.nudge.split("|");
+    const d = vDuties().find(x => x.s.id === sid && x.m.id === st);
+    track("try", "複製未回報提醒");
+    copyText(vNudgeText(d)).then(() => toast("已複製提醒，可以貼到 LINE 了"));
+  });
+  all("[data-assign]", b => b.onclick = () => {
+    const [sid, off] = b.dataset.assign.split("|"), to = $(`as_${sid}_${off}`).value, s = vSession(sid);
+    const m = s.staff.find(x => x.id === off && x.leave && !x.leave.covered);
+    if (!to || !m) return;
+    const clash = vClash(to, s.day || 0, s.slot, sid);
+    if (clash && !confirm(`${vStaff(to).name} 同一時間已經有「${vPlace(clash)}」${clash.slot} 的班，還是要指定嗎？`)) return;
+    m.leave.covered = to; s.staff.push({ id: to, role: m.role, subFor: off });
+    track("try", "老闆指定代課");
+    save(); render(); toast(`已指定 ${vStaff(to).name} 代課`);
+  });
+  all("[data-approve]", b => b.onclick = () => {
+    const [kind, sid, st, ok] = b.dataset.approve.split("|"), s = vSession(sid), m = s && s.staff.find(x => x.id === st);
+    if (!m) return;
+    if (kind === "join") { if (ok === "1") { delete m.pending; delete m.restore; } else vRejectJoin(sid, st); }
+    else { if (ok === "1") m.leave = { reason: m.leaveReq.reason }; delete m.leaveReq; }
+    track("try", ok === "1" ? "老闆同意申請" : "老闆退回申請");
+    save(); render(); toast(ok === "1" ? "已同意" : "已退回");
+  });
+  ["sf_range", "sf_staff", "sf_place"].forEach(id => { if ($(id)) $(id).onchange = (e) => { schedFilter[id.slice(3)] = e.target.value; render(); }; });
+  all("[data-sview]", b => b.onclick = () => { schedView = b.dataset.sview; track("try", "排班表：" + b.textContent); render(); });
+  all("[data-bcalday]", b => b.onclick = () => { bossCalDay = Number(b.dataset.bcalday); render(); });
+  all("[data-bcalmove]", b => b.onclick = () => { bossCalMonth += Number(b.dataset.bcalmove); render(); });
+  all("[data-bcalwho]", b => b.onclick = () => { schedFilter.staff = b.dataset.bcalwho; render(); });
+  all("[data-bcaladd]", b => b.onclick = () => { schedEdit = null; schedNewDay = Number(b.dataset.bcaladd); render(); const f = $("vSchedForm"); if (f) f.scrollIntoView({ block: "start" }); });
+  on("sc_add", vScheduleSave);
+  on("sc_cancel", () => { schedEdit = null; render(); });
+  on("sc_copyweek", vCopyWeek);
+  all("[data-sedit]", b => b.onclick = () => { schedEdit = b.dataset.sedit; render(); const f = $("vSchedForm"); if (f) f.scrollIntoView({ block: "start" }); });
+  all("[data-sdel]", b => b.onclick = () => vScheduleDel(b.dataset.sdel));
+  all("[data-mdel]", b => b.onclick = () => {
+    const [sid, st] = b.dataset.mdel.split("|"), s = vSession(sid);
+    if ((vLog(sid, st) || {}).inAt) { toast("這位老師已經打卡，不能移除"); return; }
+    if (!confirm(`確定把 ${vStaff(st).name} 從這一堂移除嗎？`)) return;
+    s.staff = s.staff.filter(m => m.id !== st);
+    s.staff.forEach(m => { if (m.leave && m.leave.covered === st) delete m.leave.covered; });
+    v.logs = v.logs.filter(l => !(l.session === sid && l.staff === st));
+    save(); render(); toast("已移除");
+  });
+  // 彙總與設定
+  all("[data-detail]", b => b.onclick = () => { sumDetail = sumDetail === b.dataset.detail ? null : b.dataset.detail; render(); });
+  on("sumCsv", () => vExport("sum"));
+  on("logCsv", () => vExport("log"));
+  all("[data-rate]", i => i.onchange = () => {
+    const n = Number(i.value);
+    v.rates = v.rates || {};
+    if (i.value.trim() === "" || !(n > 0)) delete v.rates[i.dataset.rate]; else v.rates[i.dataset.rate] = n;
+    track("try", "老闆設定時段金額");
+    save(); render();
+  });
+  if ($("set_early")) $("set_early").onchange = (e) => { vSet().punchEarly = Number(e.target.value); save(); render(); toast("已更新打卡時間規則"); };
+  if ($("set_approve")) $("set_approve").onchange = (e) => { vSet().approve = e.target.checked; save(); render(); toast(e.target.checked ? "之後老師的申請要老闆同意才生效" : "之後老師的申請直接生效"); };
+  if ($("set_geo")) $("set_geo").onchange = (e) => { vSet().geo = e.target.checked; save(); render(); toast(e.target.checked ? "之後打卡會記錄位置" : "打卡不記錄位置"); };
+  on("role_add", () => {
+    const r = $("role_new").value.trim();
+    if (!r) { toast("請輸入角色名稱"); return; }
+    if (v.roles.includes(r) || r === "行政") { toast("已經有這個角色了"); return; }
+    v.roles.push(r); track("try", "老闆新增角色");
+    save(); render(); toast(`已新增角色「${r}」`);
+  });
+  all("[data-roledel]", b => b.onclick = () => {
+    const r = b.dataset.roledel;
+    if (v.sessions.some(s => s.staff.some(m => m.role === r) || (s.open || []).some(o => o.role === r))) { toast(`「${r}」還有排班在用，不能刪`); return; }
+    v.roles = v.roles.filter(x => x !== r);
+    save(); render(); toast(`已刪除角色「${r}」`);
+  });
+  on("venue_add", () => {
+    const name = $("venue_new").value.trim();
+    if (!name) { toast("請輸入地點名稱"); return; }
+    if (v.venues.some(x => x.name === name)) { toast("已經有這個地點了"); return; }
+    v.venues.push({ id: "v" + Date.now().toString(36), name });
+    // 之前手打過同名地點的排班，一起歸到這個常用地點
+    v.sessions.forEach(s => { if (s.place === name) { s.venue = v.venues[v.venues.length - 1].id; delete s.place; } });
+    track("try", "老闆新增地點");
+    save(); render(); toast(`已新增地點「${name}」`);
+  });
+  all("[data-venuedel]", b => b.onclick = () => {
+    const x = vVenue(b.dataset.venuedel);
+    const n = v.sessions.filter(s => s.venue === x.id).length;
+    if (n) { toast(`「${x.name}」還有 ${n} 堂排班在用，不能刪`); return; }
+    v.venues = v.venues.filter(y => y.id !== x.id);
+    save(); render(); toast(`已刪除地點「${x.name}」`);
+  });
+}
+
+// ===== 老師手機（分成：今天／班表／我的紀錄） =====
+function vTodayCard({ s, m: me, log }) {
+  const key = vKey(s.id, visitStaff), lead = me.role === LEAD_ROLE;
+  let body;
+  if (!log || !log.inAt) {
+    const wait = vPunchWait(s);
+    body = visitLeave === s.id ? vLeaveFormHTML(s) : me.leaveReq ? `
+      <div class="rule" style="justify-content:space-between"><span>請假申請中（${esc(me.leaveReq.reason || "未填原因")}），等老闆同意</span>
+        <button class="btn" data-unleave="${esc(s.id)}">取消申請</button></div>` : `
+      ${wait > 0 ? `
+      <button class="btn" data-early="1" style="display:block;width:100%;margin-top:10px;opacity:.6">還不能打卡（上課前 ${vSet().punchEarly} 分鐘開放）</button>` : `
+      <label class="btn primary" style="display:block;text-align:center;margin-top:10px">📷 到園所了，打卡拍照
+        <input type="file" accept="image/*" capture="environment" data-shot="${esc(s.id)}" hidden></label>`}
+      <div class="actions" style="margin-top:6px;justify-content:space-between">
+        ${wait > 0 ? "<span></span>" : `<button class="btn" data-fake="${esc(s.id)}">沒有相機？示意照片打卡</button>`}
+        <button class="btn del" data-leave="${esc(s.id)}">我要請假</button>
+      </div>`;
+  } else {
+    const shot = log.photo ? photoThumbHTML(key, 64) : "";
+    const stamp = `<div class="row" style="margin-top:10px"><span class="green"><b>✅ 已打卡 ${esc(log.inAt)}</b>${lateHTML(log)}${log.geo ? `<div class="hint">位置：${esc(log.geo)}</div>` : ""}</span>${shot}</div>`;
+    if (log.done && visitEdit !== key) {
+      body = stamp + `
+        <div class="rule" style="justify-content:space-between">
+          <span>${lead ? `實到 <b>${log.actual}</b>${s.expect ? `／${s.expect}` : ""} 人${log.makeup ? `・補課 ${log.makeup} 人` : ""}・主題：${esc(log.topic || "")}` : `${esc(me.role)}已回報`}${log.note ? `<br><span class="hint">備註：${esc(log.note)}</span>` : ""}</span>
+          <button class="btn" data-redo="${esc(s.id)}">修改</button>
+        </div>`;
+    } else {
+      body = stamp + `
+        <div class="form">
+          ${lead ? `
+          <label>實到人數${s.expect ? `（應到 ${s.expect} 人）` : ""}<input id="v_actual_${esc(s.id)}" type="number" min="0" inputmode="numeric" value="${log.done ? log.actual : ""}"></label>
+          <label>當日補課人數（沒有免填）<input id="v_makeup_${esc(s.id)}" type="number" min="0" inputmode="numeric" value="${log.done && log.makeup ? log.makeup : ""}"></label>
+          <label class="full">課程主題<input id="v_topic_${esc(s.id)}" value="${esc(log.done ? log.topic || "" : "")}"></label>` : `
+          <div class="full hint">${esc(me.role)}不用填人數，確認有到就好。</div>`}
+          <label class="full">特殊情況（沒有免填）<input id="v_note_${esc(s.id)}" value="${esc(log.note || "")}"></label>
+        </div>
+        <button class="btn primary" data-report="${esc(s.id)}" style="width:100%;margin-top:10px">下課了，送出回報</button>
+        ${log.done ? "" : `<div class="actions" style="margin-top:6px"><button class="btn" data-unpunch="${esc(s.id)}">打錯了，取消打卡</button></div>`}`;
+    }
+  }
+  // 還沒打卡時，打卡按鈕排在最前面（一進來不用滑就按得到）；打卡後先看「要做什麼」
+  const plan = vPlanHTML(s, visitStaff, log);
+  return `
+    <div class="card">
+      ${vShiftHeadHTML(s, me, false)}
+      ${!log || !log.inAt ? body + plan : plan + body}
+    </div>`;
+}
+function vShiftHeadHTML(s, me, withDay) {
+  return `
+      <div class="row">
+        <div>
+          <div class="name">${withDay ? esc(dayLabel(s.day || 0)) + "　" : ""}${esc(s.slot)}</div>
+          <div class="meta">📍 ${esc(vPlace(s))}・${esc(s.type)}${me.subFor ? `・代 ${esc(vStaff(me.subFor).name)} 的班` : ""}</div>
+        </div>
+        <span class="pill ${me.role === LEAD_ROLE ? "paid" : "gray"}">${esc(me.role)}</span>
+      </div>`;
+}
+function vLeaveFormHTML(s) {
+  const sameDay = data.visit.sessions.filter(x => x.id !== s.id && (x.day || 0) === (s.day || 0) &&
+    x.staff.some(m => m.id === visitStaff && isOn(m) && !m.leaveReq) && !(vLog(x.id, visitStaff) || {}).inAt).length;
+  return `
+      <div class="rule" style="display:block">
+        <b>這一堂要請假</b>
+        <div class="planrow"><input id="v_leave_${esc(s.id)}" placeholder="請假原因（必填），例如：看診" maxlength="40"></div>
+        ${sameDay ? `<label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="v_leaveall_${esc(s.id)}" style="width:18px;height:18px"> 這一天我其他 ${sameDay} 堂班也一起請假</label>` : ""}
+        <div class="actions" style="margin-top:8px">
+          <button class="btn" data-leavecancel="1">不請了</button>
+          <button class="btn primary" data-leaveok="${esc(s.id)}">送出請假</button>
+        </div>
+        <div class="hint" style="margin-top:6px">${vSet().approve ? "送出後要等老闆同意才算請假成功。" : "送出後老闆會看到，這一堂會開放給其他老師代課。"}</div>
+      </div>`;
+}
+
+function vTeacherHTML() {
+  const v = data.visit;
+  const sub = visitSub.teacher;
+  if (sub === "cal") return vTeacherCalHTML();
+  if (sub === "shifts") return vTeacherShiftsHTML();
+  if (sub === "mine") return vTeacherMineHTML();
+  // 還沒回報的排前面（下一件要做的事在最上面），已回報的往後放
+  const mine = vDuties().filter(d => d.m.id === visitStaff)
+    .sort((a, b) => (a.log && a.log.done ? 1 : 0) - (b.log && b.log.done ? 1 : 0) || a.s.slot.localeCompare(b.s.slot));
+  const onLeave = v.sessions.filter(s => (s.day || 0) === 0 && s.staff.some(m => m.id === visitStaff && m.leave));
+  return `
+    ${mine.map(vTodayCard).join("") || `<div class="card hint">今天沒有排課。到「班表」可以看之後的班，或報名開放中的時段。</div>`}
+    ${onLeave.map(s => `<div class="card hint">🛌 ${esc(s.slot)}「${esc(vPlace(s))}」已請假。</div>`).join("")}
+    <div class="card hint">📱 這是老師手機上看到的畫面，用來取代「下課後填表單」：<b>到了按打卡拍照，下課在同一堂補上人數</b>。老闆排班、看回報要用老闆身分登入。<br>Demo 拍的照片會先在手機上縮小，只存在你這支手機的瀏覽器裡，不會上傳。正式版老師登入後只會看到自己的課，照片存進教室自己的雲端硬碟。</div>`;
+}
+
+// ===== 老師的行事曆：哪一天要上班 =====
+let calMonth = 0;            // 看哪個月（0＝這個月，1＝下個月…）
+let calDay = 0;              // 點選的是哪一天（離今天幾天）
+// 這位老師某一天的班：on 要上的、leave 請假的、wait 等老闆同意的
+function vMyDay(n) {
+  const list = [];
+  data.visit.sessions.forEach(s => { if ((s.day || 0) !== n) return; s.staff.forEach(m => { if (m.id === visitStaff) list.push({ s, m }); }); });
+  list.sort((a, b) => a.s.slot.localeCompare(b.s.slot));
+  return { list, on: list.filter(x => isOn(x.m)).length, leave: list.filter(x => x.m.leave).length, wait: list.filter(x => x.m.pending).length };
+}
+// 「今天」頁最上面：今天有沒有班＋未來 7 天一排
+function vWeekStripHTML() {
+  const t = vMyDay(0), first = t.list.find(x => isOn(x.m));
+  return `
+    <div class="card">
+      <div class="row"><b>${t.on ? `今天要上班：${t.on} 堂` : t.leave ? "今天請假" : "今天沒有班"}</b>
+        <span class="hint">${first ? `第一堂 ${esc(first.s.slot.split("–")[0])}` : ""}</span></div>
+      <div class="weekstrip">
+        ${[0, 1, 2, 3, 4, 5, 6].map(n => { const d = dayDate(n), x = vMyDay(n); return `
+        <button class="daycell ${n === 0 ? "today" : ""} ${x.on ? "work" : ""}" data-calgo="${n}">
+          <span class="dw">${n === 0 ? "今天" : WEEK[d.getDay()]}</span><span class="dn">${d.getDate()}</span>
+          <span class="dc">${x.on ? x.on + " 堂" : x.leave ? "假" : "休"}</span>
+        </button>`; }).join("")}
+      </div>
+    </div>`;
+}
+function vTeacherCalHTML() {
+  const now = dayDate(0), first = new Date(now.getFullYear(), now.getMonth() + calMonth, 1);
+  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const offset = (d) => Math.round((new Date(first.getFullYear(), first.getMonth(), d) - now) / 86400000);
+  let cells = "";
+  for (let i = 0; i < first.getDay(); i++) cells += `<span class="calcell empty"></span>`;
+  let workDays = 0, total = 0;
+  for (let d = 1; d <= days; d++) {
+    const n = offset(d), x = vMyDay(n);
+    if (x.on) { workDays++; total += x.on; }
+    cells += `
+      <button class="calcell ${n === 0 ? "today" : ""} ${x.on ? "work" : ""} ${n === calDay ? "sel" : ""}" data-calday="${n}">
+        <span class="dn">${d}</span>
+        <span class="dc">${x.on ? x.on + " 堂" : x.leave ? "假" : x.wait ? "待" : ""}</span>
+      </button>`;
+  }
+  const sel = vMyDay(calDay), sd = dayDate(calDay);
+  return `
+    <div class="card">
+      <div class="row">
+        <button class="btn" data-calmove="-1" ${calMonth <= -1 ? "disabled" : ""}>‹ 上個月</button>
+        <b>${first.getFullYear()} 年 ${first.getMonth() + 1} 月</b>
+        <button class="btn" data-calmove="1" ${calMonth >= 3 ? "disabled" : ""}>下個月 ›</button>
+      </div>
+      <div class="calgrid calhead">${WEEK.map(w => `<span>${w}</span>`).join("")}</div>
+      <div class="calgrid">${cells}</div>
+      <div class="hint" style="margin-top:8px">這個月要上班 ${workDays} 天，共 ${total} 堂。有顏色的那幾天要上班，點日期看是哪幾堂。</div>
+    </div>
+    <div class="card">
+      <b>${calDay === 0 ? "今天" : calDay === 1 ? "明天" : ""} ${sd.getMonth() + 1}/${sd.getDate()}（${WEEK[sd.getDay()]}）</b>
+      ${sel.list.map(({ s, m }) => `
+      <div class="row" style="margin-top:10px">
+        <div>
+          <div class="name">${esc(s.slot)}</div>
+          <div class="meta">📍 ${esc(vPlace(s))}・${esc(s.type)}</div>
+          ${s.todo ? `<div class="hint">📌 老闆交辦：${esc(s.todo)}</div>` : ""}
+        </div>
+        <span class="pill ${m.leave ? "unpaid" : m.pending ? "gray" : m.role === LEAD_ROLE ? "paid" : "gray"}">${m.leave ? "請假" : m.pending ? "等老闆同意" : esc(m.role) + (m.subFor ? "・代課" : "")}</span>
+      </div>`).join("") || `<div class="meta" style="margin-top:8px">這天沒有班。</div>`}
+      ${sel.on ? `<button class="btn primary" data-calto="${calDay === 0 ? "today" : "shifts"}" style="width:100%;margin-top:12px">${calDay === 0 ? "去打卡" : calDay > 0 ? "到班表填要做什麼／請假" : "看班表"}</button>` : ""}
+    </div>`;
+}
+
+// 可以報名的缺：老闆開放的名額＋有人請假還沒人代的班
+function vOpenings() {
+  const out = [];
+  data.visit.sessions.forEach(s => {
+    if ((s.day || 0) < 0) return;
+    (s.open || []).forEach((o, i) => out.push({ s, kind: "open", ref: String(i), role: o.role }));
+    s.staff.forEach(m => { if (m.leave && !m.leave.covered) out.push({ s, kind: "sub", ref: m.id, role: m.role, who: m.id }); });
+  });
+  return out.sort((a, b) => (a.s.day || 0) - (b.s.day || 0) || a.s.slot.localeCompare(b.s.slot));
+}
+const roleOptions = (cur) => data.visit.roles.map(r => `<option ${r === cur ? "selected" : ""}>${esc(r)}</option>`).join("");
+const placeList = () => `<datalist id="placeList">${data.visit.venues.map(x => `<option value="${esc(x.name)}">`).join("")}</datalist>`;
+
+function vTeacherShiftsHTML() {
+  const mineAll = [];
+  data.visit.sessions.forEach(s => s.staff.forEach(m => { if (m.id === visitStaff) mineAll.push({ s, m, log: vLog(s.id, m.id) }); }));
+  mineAll.sort((a, b) => (a.s.day || 0) - (b.s.day || 0) || a.s.slot.localeCompare(b.s.slot));
+  const later = mineAll.filter(d => (d.s.day || 0) > 0 && isOn(d.m));
+  const waiting = mineAll.filter(d => d.m.pending);
+  const leaves = mineAll.filter(d => d.m.leave && (d.s.day || 0) >= 0);
+  const opens = vOpenings().filter(o => o.who !== visitStaff && !o.s.staff.some(m => m.id === visitStaff && !m.leave));
+  return `
+    <div class="hint" style="margin:0 2px 8px">我接下來的班（${later.length} 堂）</div>
+    ${later.map(({ s, m: me, log }) => `
+    <div class="card">
+      ${vShiftHeadHTML(s, me, true)}
+      ${vPlanHTML(s, visitStaff, log)}
+      ${visitLeave === s.id ? vLeaveFormHTML(s) : me.leaveReq
+        ? `<div class="rule" style="justify-content:space-between"><span>請假申請中（${esc(me.leaveReq.reason || "未填原因")}），等老闆同意</span><button class="btn" data-unleave="${esc(s.id)}">取消申請</button></div>`
+        : `<div class="actions" style="margin-top:8px"><button class="btn del" data-leave="${esc(s.id)}">我要請假</button></div>`}
+    </div>`).join("") || `<div class="card hint">之後幾天還沒有班。</div>`}
+    ${waiting.map(({ s, m }) => `
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="name">⏳ ${esc(dayLabel(s.day || 0))}　${esc(s.slot)}</div>
+          <div class="meta">📍 ${esc(vPlace(s))}・${esc(m.role)}・等老闆同意</div>
+        </div>
+        <button class="btn" data-unjoin="${esc(s.id)}">取消申請</button>
+      </div>
+    </div>`).join("")}
+    ${leaves.map(({ s, m }) => `
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="name">🛌 ${esc(dayLabel(s.day || 0))}　${esc(s.slot)}</div>
+          <div class="meta">📍 ${esc(vPlace(s))}・已請假（${esc(m.leave.reason || "未填原因")}）・${m.leave.covered ? `由 ${esc(vStaff(m.leave.covered).name)} 代課` : "還沒有人代課"}</div>
+        </div>
+        ${m.leave.covered ? "" : `<button class="btn" data-unleave="${esc(s.id)}">取消請假</button>`}
+      </div>
+    </div>`).join("")}
+    <div class="hint" style="margin:0 2px 8px">可以報名的班（${opens.length} 個缺）・老闆開放或有人請假就會出現</div>
+    ${opens.map(o => `
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="name">${esc(dayLabel(o.s.day || 0))}　${esc(o.s.slot)}</div>
+          <div class="meta">📍 ${esc(vPlace(o.s))}・${esc(o.s.type)}</div>
+          <span class="pill ${o.kind === "sub" ? "unpaid" : "paid"}">${o.kind === "sub" ? `代課：${esc(vStaff(o.who).name)} 請假` : "開放報名"}</span>
+        </div>
+      </div>
+      <div class="planrow">
+        <select id="v_takerole_${esc(o.s.id)}_${esc(o.kind)}_${esc(o.ref)}" style="flex:1">${roleOptions(o.role)}</select>
+        <button class="btn primary" data-take="${esc(o.s.id)}|${esc(o.kind)}|${esc(o.ref)}">我要上這一班</button>
+      </div>
+    </div>`).join("") || `<div class="card hint">目前沒有開放報名的班。</div>`}
+    <div class="card">
+      <b>自己加一堂班</b>
+      <div class="hint">臨時接的課、老闆還沒排到的班，自己填日期、時間和地點就好，${vSet().approve ? "老闆同意後就會排進班表。" : "老闆後台會看到。"}</div>
+      <div class="form">
+        <label class="full">日期<input id="ss_date" type="date" value="${ymd(dayDate(1))}" min="${ymd(dayDate(0))}"></label>
+        <label>開始時間<input id="ss_from" type="time" value="09:00"></label>
+        <label>結束時間<input id="ss_to" type="time" value="09:50"></label>
+        <label class="full">地點（可以選，也可以自己打）<input id="ss_place" list="placeList" placeholder="例如：範例幼兒園・乙園">${placeList()}</label>
+        <label>課程<input id="ss_type" placeholder="例如：幼兒園美術"></label>
+        <label>我的角色<select id="ss_role">${roleOptions()}</select></label>
+        <label class="full">學生人數（知道再填，主教回報時會對照）<input id="ss_expect" type="number" min="0" inputmode="numeric" placeholder="例如：15"></label>
+      </div>
+      <button class="btn dark" id="ss_add" style="width:100%;margin-top:10px">加入我的班表</button>
+    </div>`;
+}
+
+function vTeacherMineHTML() {
+  const v = data.visit, m = vMonth(visitStaff);
+  const adminList = v.admin.filter(a => a.staff === visitStaff);
+  return `
+    <div class="card">
+      <b>我這個月的紀錄</b>
+      <div class="grid g2" style="margin:10px 0 0">
+        ${v.roles.map(r => `<div class="kpi"><div class="label">${esc(r)}</div><div class="num blue">${m.byRole[r] || 0} <span style="font-size:14px">時段</span></div></div>`).join("")}
+      </div>
+      <div class="total"><span>行政</span><b>${m.admin} 小時</b></div>
+      <div class="hint" style="margin-top:6px">老師自己隨時看得到，月底前就能先核對，不用等薪資出來才發現少算。</div>
+    </div>
+    <div class="card">
+      <b>行政工作</b>
+      <div class="hint">不用再把時間寫在意見欄，直接填時數，月底自動加總。</div>
+      <div class="form">
+        <label>時數（小時）<input id="v_ah" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label>做了什麼<input id="v_an" placeholder="例如：備料、教案整理"></label>
+      </div>
+      <button class="btn dark" id="vAdminAdd" style="width:100%;margin-top:10px">記下行政時數</button>
+      ${adminList.map(a => `
+        <div class="row" style="margin-top:8px;font-size:14px">
+          <span>${esc(a.date === todayMD() ? "今天" : (a.date || "今天"))}・${a.hours} 小時${a.what ? "・" + esc(a.what) : ""}</span>
+          <button class="btn del" data-adel="${esc(a.id)}">刪除</button>
+        </div>`).join("")}
+    </div>`;
+}
+
+// 老師：報名一個缺（老闆開放的名額，或代請假老師的班）
+function vTake(sid, kind, ref) {
+  const s = vSession(sid);
+  if (!s) return;
+  if (s.staff.some(m => m.id === visitStaff && !m.leave)) { toast("你已經在這一堂了"); return; }
+  const clash = vClash(visitStaff, s.day || 0, s.slot, sid);
+  if (clash) { toast(`這個時間你已經有班了：${clash.slot}「${vPlace(clash)}」`); return; }
+  const role = $(`v_takerole_${sid}_${kind}_${ref}`).value, wait = vSet().approve;
+  if (kind === "open") {
+    if (!(s.open || [])[Number(ref)]) return;
+    const o = s.open.splice(Number(ref), 1)[0];
+    s.staff = s.staff.filter(m => m.id !== visitStaff);
+    s.staff.push({ id: visitStaff, role, by: "signup", ...(wait ? { pending: true, restore: { kind: "open", role: o.role } } : {}) });
+  } else {
+    const off = s.staff.find(m => m.id === ref && m.leave && !m.leave.covered);
+    if (!off) return;
+    off.leave.covered = visitStaff;
+    s.staff.push({ id: visitStaff, role, subFor: ref, ...(wait ? { pending: true, restore: { kind: "sub", who: ref } } : {}) });
+  }
+  track("try", kind === "sub" ? "老師接代課" : "老師報名班");
+  save(); render(); toast(wait ? "已送出，等老闆同意" : `已報名：${dayLabel(s.day || 0)} ${s.slot}（${role}）`);
+}
+// 退回（或老師自己取消）一筆還沒同意的報名：把缺還回去
+function vRejectJoin(sid, st) {
+  const s = vSession(sid), m = s && s.staff.find(x => x.id === st && x.pending);
+  if (!m) return;
+  s.staff = s.staff.filter(x => x !== m);
+  if (m.restore && m.restore.kind === "open") { s.open = s.open || []; s.open.push({ role: m.restore.role }); }
+  if (m.restore && m.restore.kind === "sub") { const off = s.staff.find(x => x.id === m.restore.who && x.leave); if (off) delete off.leave.covered; }
+  if (!s.staff.length && !(s.open || []).length && m.by === "self") data.visit.sessions = data.visit.sessions.filter(x => x !== s);
+}
+// 老師：自己加一堂班
+function vSelfAdd() {
+  const p = vReadShiftForm("ss");
+  if (!p) return;
+  p.expect = num($("ss_expect").value);
+  const clash = vClash(visitStaff, p.day, p.slot, null);
+  if (clash) { toast(`這個時間你已經有班了：${clash.slot}「${vPlace(clash)}」`); return; }
+  const s = vFindOrMakeSession(p);
+  if (!s) return;
+  if (!s.expect && p.expect) s.expect = p.expect;
+  const wait = vSet().approve;
+  s.staff = s.staff.filter(m => m.id !== visitStaff);
+  s.staff.push({ id: visitStaff, role: $("ss_role").value, by: "self", ...(wait ? { pending: true } : {}) });
+  track("try", "老師自己加班");
+  save(); render(); toast(wait ? "已送出，等老闆同意" : `已加入：${dayLabel(p.day)} ${p.slot}`);
+}
+// 讀「日期／時間／地點／課程」表單（老師自己加班 ss_、老闆排班 sc_ 共用）
+function vReadShiftForm(px) {
+  const dateStr = $(px + "_date").value, from = $(px + "_from").value, to = $(px + "_to").value;
+  const place = $(px + "_place").value.trim(), type = $(px + "_type").value.trim();
+  if (!dateStr) { toast("請選日期"); return null; }
+  const [y, mo, d] = dateStr.split("-").map(Number);
+  const day = Math.round((new Date(y, mo - 1, d) - dayDate(0)) / 86400000);
+  if (day < 0) { toast("日期不能早於今天"); return null; }
+  if (!from || !to || from >= to) { toast("結束時間要晚於開始時間"); return null; }
+  if (!place) { toast("請填地點"); return null; }
+  return { day, slot: from + "–" + to, place, type };
+}
+// 同一天、同時段、同地點算同一堂；沒有就新開一堂
+function vFindOrMakeSession(p) {
+  const v = data.visit;
+  let s = v.sessions.find(x => (x.day || 0) === p.day && x.slot === p.slot && vPlace(x) === p.place);
+  if (s) return s;
+  if (!p.type) { toast("請填課程"); return null; }
+  const known = v.venues.find(x => x.name === p.place);
+  s = { id: "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), day: p.day, slot: p.slot, type: p.type, expect: p.expect || 0, staff: [], open: [], todo: "" };
+  if (known) s.venue = known.id; else s.place = p.place;
+  v.sessions.push(s);
+  return s;
+}
+function vLeave(sid, reason, wholeDay) {
+  const first = vSession(sid);
+  if (!first) return;
+  const targets = wholeDay
+    ? data.visit.sessions.filter(x => (x.day || 0) === (first.day || 0) && !(vLog(x.id, visitStaff) || {}).inAt)
+    : [first];
+  let n = 0;
+  targets.forEach(s => {
+    const m = s.staff.find(x => x.id === visitStaff && isOn(x) && !x.leaveReq);
+    if (!m) return;
+    if (vSet().approve) m.leaveReq = { reason }; else m.leave = { reason };
+    n++;
+  });
+  visitLeave = null;
+  track("try", wholeDay ? "老師請整天假" : "老師請假");
+  save(); render(); toast(vSet().approve ? `已送出 ${n} 堂請假申請，等老闆同意` : `已送出請假（${n} 堂），老闆後台會看到`);
+}
+
+// ===== 老闆後台：總覽（儀表板） =====
+// 等老闆處理的事有幾件（選單上的數字提醒也用這個）
+function vPendingCount() {
+  let needSub = 0, approve = 0, open = 0;
+  data.visit.sessions.forEach(s => {
+    if ((s.day || 0) < 0) return;
+    open += (s.open || []).length;
+    s.staff.forEach(m => { if (m.leave && !m.leave.covered) needSub++; if (m.pending || m.leaveReq) approve++; });
+  });
+  return { needSub, approve, open };
+}
+function renderDash() {
+  const v = data.visit, duties = vDuties();
+  const inN = duties.filter(d => d.log && d.log.inAt).length;
+  const notDone = duties.filter(d => !(d.log && d.log.done)).length;
+  const { needSub, approve, open: openN } = vPendingCount();
+  const unpaid = data.records.filter(r => !r.paid && !r.wait);
+  const unpaidSum = unpaid.reduce((n, r) => n + courseOf(r.course).fee, 0);
+  const paidSum = data.records.filter(r => r.paid && !r.wait).reduce((n, r) => n + courseOf(r.course).fee, 0);
+  const waitN = data.records.filter(r => r.wait).length;
+  const unsettled = data.teachers.filter(t => !t.settled).length;
+  const noPlan = vDuties("all").filter(d => (d.s.day || 0) >= 0 && !(d.log && d.log.plan) && !(d.log && d.log.done)).length;
+  const todos = [
+    [approve, "#dc2626", `${approve} 筆老師的申請等你同意`, "b_sched", "審核"],
+    [needSub, "#dc2626", `${needSub} 堂有老師請假，還沒有人代課`, "b_sched", "指定代課"],
+    [openN, "#d97706", `${openN} 個開放報名的缺還沒有人報`, "b_sched", "查看"],
+    [notDone, "#d97706", `今天還有 ${notDone} 人次沒回報`, "b_today", "查看"],
+    [noPlan, "#64748b", `${noPlan} 人次尚未填寫預計內容`, "b_sched", "查看"],
+    [unpaid.length, "#dc2626", `${unpaid.length} 位學員尚未繳費（${money(unpaidSum)}）`, "pay", "催繳"],
+    [waitN, "#64748b", `${waitN} 位學員在候補名單`, "admin", "查看"],
+    [unsettled, "#d97706", `${unsettled} 位老師本月還沒結算付款`, "teacher", "結算"]
+  ].filter(t => t[0] > 0);
+  const today = v.sessions.filter(s => (s.day || 0) === 0).sort((a, b) => a.slot.localeCompare(b.slot));
+  $("view").innerHTML = `
+    <div class="grid">
+      <div class="kpi"><div class="label">今天應到班</div><div class="num">${duties.length} <span style="font-size:13px">人次</span></div><div class="meta">已打卡 ${inN}</div></div>
+      <div class="kpi"><div class="label">待處理請假</div><div class="num ${needSub ? "red" : "green"}">${needSub}</div><div class="meta">待審核 ${approve}・開放中的缺 ${openN}</div></div>
+      <div class="kpi"><div class="label">待收學費</div><div class="num red">${money(unpaidSum)}</div><div class="meta">${unpaid.length} 位未繳</div></div>
+      <div class="kpi"><div class="label">已收學費</div><div class="num green">${money(paidSum)}</div><div class="meta">${unsettled} 位老師待結算</div></div>
+    </div>
+    <div class="dashcols">
+      <div class="card">
+        <b>待辦事項</b>
+        ${todos.map(t => `
+        <div class="todo-row">
+          <span><i class="dot" style="background:${t[1]}"></i>${esc(t[2])}</span>
+          <button class="btn" data-go="${t[3]}">${esc(t[4])}</button>
+        </div>`).join("") || `<div class="meta" style="margin-top:8px">目前沒有待辦事項。</div>`}
+      </div>
+      <div class="card">
+        <div class="row"><b>今天的班</b><button class="btn" data-go="b_today">查看明細</button></div>
+        ${today.length ? `
+        <div class="gridtable"><table>
+          <tr><th>時段</th><th>地點</th><th>人員</th><th>狀態</th></tr>
+          ${today.map(s => { const on = s.staff.filter(isOn);
+            const st = on.length && on.every(m => (vLog(s.id, m.id) || {}).done) ? ["paid", "已回報"] : on.some(m => (vLog(s.id, m.id) || {}).inAt) ? ["gray", "上課中"] : ["unpaid", "未打卡"];
+            return `
+          <tr><td style="white-space:nowrap">${esc(s.slot)}</td><td>${esc(vPlace(s))}</td><td>${on.map(m => esc(vStaff(m.id).name)).join("、") || "—"}</td><td><span class="pill ${st[0]}">${st[1]}</span></td></tr>`; }).join("")}
+        </table></div>` : `<div class="meta" style="margin-top:8px">今天沒有排班。</div>`}
+      </div>
+    </div>`;
+  bindGo();
+}
+function bindGo() {
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; track("tab", "跳到" + ERP_PAGES[tab]); render(); window.scrollTo(0, 0); });
+}
+
+// ===== 老闆後台（到班與回報／排班管理／時段彙總與角色） =====
+function vBossHTML() {
+  const sub = visitSub.boss;
+  if (sub === "sched") return vBossSchedHTML();
+  if (sub === "sum") return vBossSumHTML();
+  const days = [...new Set(data.visit.sessions.map(s => s.day || 0))].filter(n => n <= 0).sort((a, b) => b - a);
+  if (!days.includes(0)) days.unshift(0);
+  if (!days.includes(bossDay)) bossDay = 0;
+  const all = vDuties(bossDay), isToday = bossDay === 0;
+  const inN = all.filter(d => d.log && d.log.inAt).length;
+  const doneN = all.filter(d => d.log && d.log.done).length;
+  const todo = all.filter(d => !(d.log && d.log.done));
+  const done = all.filter(d => d.log && d.log.done);
+  const dn = isToday ? "今天" : dayLabel(bossDay);
+  return `
+    <div class="card row">
+      <b>查看日期</b>
+      <select id="bossDay">${days.map(n => `<option value="${n}" ${n === bossDay ? "selected" : ""}>${esc(n === -1 ? "昨天 " + dayLabel(-1) : dayLabel(n))}</option>`).join("")}</select>
+    </div>
+    <div class="grid g2">
+      <div class="kpi"><div class="label">${dn}應到班</div><div class="num">${all.length} <span style="font-size:14px">人次</span></div></div>
+      <div class="kpi"><div class="label">已打卡</div><div class="num green">${inN}</div></div>
+      <div class="kpi"><div class="label">已回報</div><div class="num green">${doneN}</div></div>
+      <div class="kpi"><div class="label">還沒回報</div><div class="num ${todo.length ? "red" : "green"}">${todo.length}</div></div>
+    </div>
+    <div class="card">
+      <b>還沒回報的人</b>
+      ${todo.length ? todo.map(d => `
+        <div class="row" style="margin-top:10px">
+          <div>
+            <div class="name">${esc(vStaff(d.m.id).name)}　<span class="pill gray">${esc(d.m.role)}</span></div>
+            <div class="meta">${esc(d.s.slot)}・${esc(vPlace(d.s))}</div>
+            ${planLine(d)}
+            <span class="pill ${d.log && d.log.inAt ? "gray" : "unpaid"}">${d.log && d.log.inAt ? `已打卡 ${esc(d.log.inAt)}・未回報` : "未打卡"}</span>${lateHTML(d.log)}
+            ${d.log && d.log.geo ? `<div class="meta">位置：${esc(d.log.geo)}</div>` : ""}
+            ${d.log && d.log.inAt ? `<div style="margin-top:6px">${photoThumbHTML(vKey(d.s.id, d.m.id), 48)}</div>` : ""}
+          </div>
+          ${isToday ? `<button class="btn copy" data-nudge="${esc(vKey(d.s.id, d.m.id))}">複製提醒</button>` : ""}
+        </div>`).join("") : `<div class="meta" style="margin-top:8px">${dn}全部回報完成。</div>`}
+    </div>
+    <div class="card">
+      <b>${dn}已回報</b>
+      ${done.length ? `
+      <div class="gridtable"><table>
+        <tr><th>老師／地點</th><th>打卡</th><th>實到</th><th>主題／備註</th></tr>
+        ${done.map(d => `
+        <tr>
+          <td>${esc(vStaff(d.m.id).name)}（${esc(d.m.role)}）<br><span class="hint">${esc(d.s.slot)}・${esc(vPlace(d.s))}</span>${d.log.plan ? `<br><span class="hint">預計：${esc(d.log.plan)}</span>` : ""}</td>
+          <td>${esc(d.log.inAt)}${lateHTML(d.log)}${d.log.geo ? `<div class="hint">位置：${esc(d.log.geo)}</div>` : ""}<div style="margin-top:4px">${photoThumbHTML(vKey(d.s.id, d.m.id), 40)}</div></td>
+          <td>${d.m.role === LEAD_ROLE ? `${d.log.actual}${d.s.expect ? `／${d.s.expect}` : ""}` : "—"}</td>
+          <td style="text-align:left">${esc(d.log.topic || "")}${d.log.makeup ? `<div class="hint">補課 ${d.log.makeup} 人</div>` : ""}${d.log.note ? `<div class="hint">${esc(d.log.note)}</div>` : ""}</td>
+        </tr>`).join("")}
+      </table></div>` : `<div class="meta" style="margin-top:8px">還沒有人回報。</div>`}
+    </div>`;
+}
+
+// 排班表要顯示哪些（套用篩選）
+function vSchedRows() {
+  const f = schedFilter;
+  return data.visit.sessions.filter(s => {
+    const d = s.day || 0;
+    if (f.range === "today" && d !== 0) return false;
+    if (f.range === "week" && (d < 0 || d > 6)) return false;
+    if (f.range === "later" && d < 7) return false;
+    if (f.range === "past" && d >= 0) return false;
+    if (f.range === "all" && d < 0) return false;
+    if (f.staff && !s.staff.some(m => m.id === f.staff)) return false;
+    if (f.place && vPlace(s) !== f.place) return false;
+    return true;
+  }).sort((x, y) => (x.day || 0) - (y.day || 0) || x.slot.localeCompare(y.slot));
+}
+function vBossSchedHTML() {
+  const v = data.visit;
+  const leaves = [], reqs = [];
+  v.sessions.forEach(s => { if ((s.day || 0) < 0) return; s.staff.forEach(m => {
+    if (m.leave) leaves.push({ s, m });
+    if (m.pending) reqs.push({ s, m, kind: "join" });
+    if (m.leaveReq) reqs.push({ s, m, kind: "leave" });
+  }); });
+  const sessions = vSchedRows();
+  const people = (s, withBtn) => s.staff.map(m => { const lg = vLog(s.id, m.id); return m.leave
+      ? `<div class="meta" style="text-decoration:line-through">${esc(vStaff(m.id).name)}（${esc(m.role)}）請假</div>`
+      : `<div>${esc(vStaff(m.id).name)}（${esc(m.role)}）${m.pending ? ` <span class="pill unpaid">待同意</span>` : m.subFor ? ` <span class="pill gray">代課</span>` : m.by === "self" ? ` <span class="pill gray">自己加的</span>` : m.by === "signup" ? ` <span class="pill gray">報名的</span>` : ""}${m.leaveReq ? ` <span class="pill unpaid">申請請假</span>` : ""}${withBtn && !(lg && lg.inAt) ? ` <button class="btn del" style="padding:1px 6px" data-mdel="${esc(s.id)}|${esc(m.id)}">移除</button>` : ""}${lg && lg.plan ? `<div class="meta">預計：${esc(lg.plan)}</div>` : `<div class="meta" style="color:var(--warn)">尚未填寫預計內容</div>`}</div>`; }).join("")
+      + (s.open || []).map(o => `<div class="meta">${esc(o.role)}：還沒有人報</div>`).join("");
+  const rows = sessions.map(s => {
+    const lack = (s.open || []).length + s.staff.filter(m => m.leave && !m.leave.covered).length;
+    return `
+        <tr>
+          <td style="white-space:nowrap"><b>${esc(dayLabel(s.day || 0))}</b><div class="meta">${esc(s.slot)}</div></td>
+          <td>${esc(vPlace(s))}<div class="meta">${esc(s.type)}${s.expect ? `・${s.expect} 人` : ""}${s.todo ? `<br>交辦：${esc(s.todo)}` : ""}</div></td>
+          <td>${people(s, true) || `<span class="meta">—</span>`}</td>
+          <td style="white-space:nowrap"><span class="pill ${lack ? "unpaid" : "paid"}">${lack ? `缺 ${lack} 人` : "已排滿"}</span></td>
+          <td style="white-space:nowrap"><button class="btn" type="button" data-sedit="${esc(s.id)}">修改</button> <button class="btn del" type="button" data-sdel="${esc(s.id)}">刪除</button></td>
+        </tr>`; }).join("");
+  const list = rows ? `
+      <div class="gridtable"><table>
+        <tr><th>日期／時段</th><th>地點／課程</th><th>人員</th><th>狀態</th><th>操作</th></tr>${rows}
+      </table></div>` : `<div class="meta" style="margin-top:8px">這個條件下沒有排班。</div>`;
+  // 週曆：今天起 7 天，一天一欄
+  const week = `
+      <div class="gridtable"><table class="weekcal">
+        <tr>${[0, 1, 2, 3, 4, 5, 6].map(n => `<th>${esc(dayLabel(n))}</th>`).join("")}</tr>
+        <tr>${[0, 1, 2, 3, 4, 5, 6].map(n => `<td>${sessions.filter(s => (s.day || 0) === n).map(s => `
+          <div class="calitem"><b>${esc(s.slot.split("–")[0])}</b> ${esc(vPlace(s))}
+            <div class="meta">${s.staff.filter(m => !m.leave).map(m => esc(vStaff(m.id).name)).join("、") || "—"}${(s.open || []).length || s.staff.some(m => m.leave && !m.leave.covered) ? ` <span class="pill unpaid">缺人</span>` : ""}</div>
+            <button class="btn" style="padding:1px 6px;margin-top:2px" data-sedit="${esc(s.id)}">修改</button>
+          </div>`).join("") || `<span class="meta">—</span>`}</td>`).join("")}</tr>
+      </table></div>`;
+  const places = [...new Set(v.sessions.map(vPlace))];
+  const ed = schedEdit && vSession(schedEdit), [ef, et] = ed ? ed.slot.split("–") : ["09:00", "09:50"];
+  return `
+    ${reqs.length ? `
+    <div class="card">
+      <b>待審核的申請</b>
+      <div class="hint">已開啟「老師的申請要老闆同意」。同意後才會排進班表或算請假。</div>
+      <div class="gridtable"><table>
+        <tr><th>老師</th><th>申請</th><th>哪一堂</th><th>操作</th></tr>
+        ${reqs.map(({ s, m, kind }) => `
+        <tr><td>${esc(vStaff(m.id).name)}</td>
+          <td>${kind === "leave" ? `請假（${esc(m.leaveReq.reason || "未填原因")}）` : m.subFor ? `代 ${esc(vStaff(m.subFor).name)} 的課（${esc(m.role)}）` : m.by === "self" ? `自己加班（${esc(m.role)}）` : `報名（${esc(m.role)}）`}</td>
+          <td>${esc(dayLabel(s.day || 0))} ${esc(s.slot)}<div class="meta">${esc(vPlace(s))}・${esc(s.type)}</div></td>
+          <td style="white-space:nowrap"><button class="btn primary" data-approve="${kind}|${esc(s.id)}|${esc(m.id)}|1">同意</button> <button class="btn del" data-approve="${kind}|${esc(s.id)}|${esc(m.id)}|0">退回</button></td></tr>`).join("")}
+      </table></div>
+    </div>` : ""}
+    ${leaves.length ? `
+    <div class="card">
+      <b>請假與代課</b>
+      ${leaves.map(({ s, m }) => `
+      <div style="margin-top:10px">
+        <div class="name" style="font-size:15px">${esc(vStaff(m.id).name)}　<span class="meta">${esc(dayLabel(s.day || 0))} ${esc(s.slot)}・${esc(vPlace(s))}</span></div>
+        <div class="meta">原因：${esc(m.leave.reason || "未填")}・角色：${esc(m.role)}</div>
+        ${m.leave.covered
+          ? `<span class="pill paid">已由 ${esc(vStaff(m.leave.covered).name)} 代課${(s.staff.find(x => x.id === m.leave.covered) || {}).pending ? "（待同意）" : ""}</span>`
+          : `<span class="pill unpaid">還沒有人代課</span>
+        <div class="planrow">
+          <select id="as_${esc(s.id)}_${esc(m.id)}" style="flex:1">${data.teachers.filter(x => !s.staff.some(y => y.id === x.id)).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("") || `<option value="">沒有其他老師可以排</option>`}</select>
+          <button class="btn" data-assign="${esc(s.id)}|${esc(m.id)}">指定代課</button>
+        </div>`}
+      </div>`).join("")}
+    </div>` : ""}
+    <div class="card" id="vSchedule">
+      <div class="row"><b>排班表</b>
+        <div class="filters">
+          <button class="btn ${schedView === "list" ? "on" : ""}" data-sview="list">清單</button>
+          <button class="btn ${schedView === "week" ? "on" : ""}" data-sview="week">週曆</button>
+          <button class="btn ${schedView === "month" ? "on" : ""}" data-sview="month">月曆</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <select id="sf_range">${[["all", "今天起全部"], ["today", "只看今天"], ["week", "未來 7 天"], ["later", "7 天以後"], ["past", "已經過去的"]].map(([k, n]) => `<option value="${k}" ${schedFilter.range === k ? "selected" : ""}>${n}</option>`).join("")}</select>
+        <select id="sf_staff"><option value="">全部老師</option>${data.teachers.map(t => `<option value="${esc(t.id)}" ${schedFilter.staff === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
+        <select id="sf_place"><option value="">全部地點</option>${places.map(x => `<option ${schedFilter.place === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+        <span class="hint">共 ${sessions.length} 堂</span>
+        <button class="btn" id="sc_copyweek" style="margin-left:auto">把這 7 天的班複製到下週</button>
+      </div>
+      ${schedView === "week" ? week : schedView === "month" ? vBossMonthHTML(people) : list}
+    </div>
+    <div class="card" id="vSchedForm">
+      <b>${ed ? `修改排班：${esc(dayLabel(ed.day || 0))} ${esc(ed.slot)} ${esc(vPlace(ed))}` : "新增排班"}</b>
+      <div class="hint">${ed ? "改日期、時間、地點、課程、人數和交辦。要換人：在排班表按老師旁邊的「移除」，再用下面「新增排班」排進同一堂。" : "指定老師，或選「開放報名」讓老師自己在手機上報。"}</div>
+      <div class="form">
+        <label class="full">日期<input id="sc_date" type="date" value="${ymd(dayDate(ed ? Math.max(ed.day || 0, 0) : Math.max(schedNewDay == null ? 1 : schedNewDay, 0)))}" min="${ymd(dayDate(0))}"></label>
+        <label>開始時間<input id="sc_from" type="time" value="${ef}"></label>
+        <label>結束時間<input id="sc_to" type="time" value="${et}"></label>
+        <label class="full">地點（可以選，也可以自己打）<input id="sc_place" list="placeList" value="${ed ? esc(vPlace(ed)) : ""}" placeholder="例如：範例幼兒園・乙園">${placeList()}</label>
+        <label>課程<input id="sc_type" value="${ed ? esc(ed.type) : ""}" placeholder="例如：幼兒園美術"></label>
+        <label>應到人數<input id="sc_expect" type="number" min="0" inputmode="numeric" value="${ed && ed.expect ? ed.expect : ""}" placeholder="例如：15"></label>
+        ${ed ? "" : `
+        <label>誰上<select id="sc_staff"><option value="">開放報名（老師自己報）</option>${data.teachers.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>
+        <label>角色<select id="sc_role">${roleOptions()}</select></label>
+        <label class="full">重複<select id="sc_repeat"><option value="1">只有這一次</option><option value="2">每週同一天，連續 2 週</option><option value="4">每週同一天，連續 4 週</option><option value="8">每週同一天，連續 8 週</option></select></label>`}
+        <label class="full">交辦事項（選填）<input id="sc_todo" value="${ed ? esc(ed.todo || "") : ""}" placeholder="例如：帶上週作品去發還" maxlength="80"></label>
+      </div>
+      <div class="actions" style="margin-top:10px">
+        ${ed ? `<button class="btn" type="button" id="sc_cancel">取消修改</button>` : ""}
+        <button class="btn dark" type="button" id="sc_add">${ed ? "儲存修改" : "加入排班"}</button>
+      </div>
+      ${ed ? "" : `<div class="hint" style="margin-top:6px">同一天、同時段、同地點再加一次，會排進同一堂（例如主教＋助教）。</div>`}
+    </div>`;
+}
+
+// 排班管理的「月曆」：整個月誰哪天上班＋每位老師當月統計＋點日期直接調整
+function vBossMonthHTML(people) {
+  const v = data.visit, f = schedFilter;
+  const now = dayDate(0), first = new Date(now.getFullYear(), now.getMonth() + bossCalMonth, 1);
+  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const offset = (d) => Math.round((new Date(first.getFullYear(), first.getMonth(), d) - now) / 86400000);
+  const lo = offset(1), hi = offset(days);
+  const pick = (s) => (!f.staff || s.staff.some(m => m.id === f.staff)) && (!f.place || vPlace(s) === f.place);
+  const inMonth = v.sessions.filter(s => (s.day || 0) >= lo && (s.day || 0) <= hi && pick(s));
+  const lackOf = (s) => (s.open || []).length + s.staff.filter(m => m.leave && !m.leave.covered).length;
+  let cells = "";
+  for (let i = 0; i < first.getDay(); i++) cells += `<span class="calcell empty"></span>`;
+  for (let d = 1; d <= days; d++) {
+    const n = offset(d), list = inMonth.filter(s => (s.day || 0) === n), lack = list.reduce((a, s) => a + lackOf(s), 0);
+    cells += `
+      <button class="calcell ${n === 0 ? "today" : ""} ${list.length ? "work" : ""} ${n === bossCalDay ? "sel" : ""}" data-bcalday="${n}">
+        <span class="dn">${d}</span>
+        <span class="dc">${list.length ? list.length + " 堂" : ""}${lack ? `<i class="lack">缺${lack}</i>` : ""}</span>
+      </button>`;
+  }
+  const sel = inMonth.filter(s => (s.day || 0) === bossCalDay).sort((a, b) => a.slot.localeCompare(b.slot));
+  const sd = dayDate(bossCalDay), selInMonth = bossCalDay >= lo && bossCalDay <= hi;
+  // 每位老師這個月：上班天數、各角色堂數、請假堂數
+  const stat = data.teachers.filter(t => !f.staff || t.id === f.staff).map(t => {
+    const dset = new Set(), byRole = {}; let n = 0, leave = 0;
+    inMonth.forEach(s => s.staff.forEach(m => {
+      if (m.id !== t.id) return;
+      if (m.leave) { leave++; return; }
+      if (m.pending) return;
+      dset.add(s.day || 0); n++; byRole[m.role] = (byRole[m.role] || 0) + 1;
+    }));
+    return { t, days: dset.size, n, byRole, leave };
+  });
+  return `
+      <div class="row" style="margin-top:10px">
+        <button class="btn" data-bcalmove="-1" ${bossCalMonth <= -1 ? "disabled" : ""}>上個月</button>
+        <b>${first.getFullYear()} 年 ${first.getMonth() + 1} 月${f.staff ? "・" + esc(vStaff(f.staff).name) : ""}</b>
+        <button class="btn" data-bcalmove="1" ${bossCalMonth >= 3 ? "disabled" : ""}>下個月</button>
+      </div>
+      <div class="calgrid calhead">${WEEK.map(w => `<span>${w}</span>`).join("")}</div>
+      <div class="calgrid">${cells}</div>
+      <div class="hint" style="margin-top:6px">上面「全部老師」可以換成某一位老師，只看他的班。點日期看那天的班並調整。</div>
+      ${selInMonth ? `
+      <div class="daytitle">${esc(dayLabel(bossCalDay))}：${sel.length} 堂
+        ${bossCalDay >= 0 ? `<button class="btn" style="float:right" data-bcaladd="${bossCalDay}">在這天排班</button>` : ""}</div>
+      ${sel.length ? `
+      <div class="gridtable"><table>
+        <tr><th>時段</th><th>地點／課程</th><th>人員</th><th>狀態</th><th>操作</th></tr>
+        ${sel.map(s => { const lack = lackOf(s); return `
+        <tr><td style="white-space:nowrap">${esc(s.slot)}</td>
+          <td>${esc(vPlace(s))}<div class="meta">${esc(s.type)}${s.todo ? `<br>交辦：${esc(s.todo)}` : ""}</div></td>
+          <td>${people(s, true) || `<span class="meta">—</span>`}</td>
+          <td style="white-space:nowrap"><span class="pill ${lack ? "unpaid" : "paid"}">${lack ? `缺 ${lack} 人` : "已排滿"}</span></td>
+          <td style="white-space:nowrap"><button class="btn" data-sedit="${esc(s.id)}">修改</button> <button class="btn del" data-sdel="${esc(s.id)}">刪除</button></td></tr>`; }).join("")}
+      </table></div>` : `<div class="meta" style="margin-top:6px">這天沒有排班。</div>`}` : ""}
+      <div class="daytitle">${first.getMonth() + 1} 月排班統計</div>
+      <div class="gridtable"><table>
+        <tr><th>老師</th><th>上班天數</th><th>堂數</th>${v.roles.map(r => `<th>${esc(r)}</th>`).join("")}<th>請假堂數</th><th>操作</th></tr>
+        ${stat.map(x => `
+        <tr><td>${esc(x.t.name)}</td><td>${x.days}</td><td>${x.n}</td>${v.roles.map(r => `<td>${x.byRole[r] || 0}</td>`).join("")}<td>${x.leave}</td>
+          <td><button class="btn" data-bcalwho="${f.staff === x.t.id ? "" : esc(x.t.id)}">${f.staff === x.t.id ? "看全部" : "只看他"}</button></td></tr>`).join("")}
+      </table></div>
+      <div class="hint" style="margin-top:6px">這是「排了幾堂」的統計（依排班表）；「實際上了幾堂」看「時段彙總與角色」（依打卡與回報）。</div>`;
+}
+
+function vBossSumHTML() {
+  const v = data.visit, rates = v.rates || {};
+  const anyRate = Object.keys(rates).length > 0;
+  const det = sumDetail && data.teachers.find(t => t.id === sumDetail);
+  let detail = "";
+  if (det) {
+    const b = v.base[det.id] || {};
+    const logs = vDuties("all").filter(d => d.m.id === det.id && (d.s.day || 0) <= 0 && d.log && d.log.done);
+    const adm = v.admin.filter(a => a.staff === det.id);
+    detail = `
+    <div class="card">
+      <div class="row"><b>${esc(det.name)} 的本月明細</b><button class="btn" data-detail="${esc(det.id)}">收起</button></div>
+      <div class="gridtable"><table>
+        <tr><th>日期</th><th>時段／地點</th><th>角色</th><th>打卡</th><th>內容</th></tr>
+        ${logs.map(d => `
+        <tr><td style="white-space:nowrap">${esc(dayLabel(d.s.day || 0))}</td><td>${esc(d.s.slot)}<div class="meta">${esc(vPlace(d.s))}</div></td><td>${esc(d.m.role)}</td><td>${esc(d.log.inAt || "")}${lateHTML(d.log)}</td>
+          <td style="text-align:left">${d.m.role === LEAD_ROLE ? `實到 ${d.log.actual}${d.s.expect ? "／" + d.s.expect : ""}・${esc(d.log.topic || "")}` : "已回報"}</td></tr>`).join("")}
+        ${adm.map(a => `
+        <tr><td>${esc(a.date || "")}</td><td>行政工作</td><td>行政</td><td>—</td><td style="text-align:left">${a.hours} 小時${a.what ? "・" + esc(a.what) : ""}</td></tr>`).join("")}
+        <tr><td colspan="5" style="text-align:left" class="meta">本月更早的累計（範例數字，沒有逐筆明細）：主教 ${b.lead || 0}・助教 ${b.assist || 0}・行政 ${b.admin || 0} 小時</td></tr>
+      </table></div>
+    </div>`;
+  }
+  return `
+    <div class="card">
+      <div class="row"><b>本月時段彙總</b>
+        <div class="actions"><button class="btn" id="sumCsv">匯出彙總 CSV</button><button class="btn" id="logCsv">匯出打卡明細 CSV</button></div>
+      </div>
+      <div class="hint">依打卡與回報自動加總，每種角色分開算。按「明細」可以看是哪幾堂。</div>
+      <div class="gridtable"><table>
+        <tr><th>老師</th>${v.roles.map(r => `<th>${esc(r)}</th>`).join("")}<th>行政時數</th>${anyRate ? `<th>時段金額小計</th>` : ""}<th>操作</th></tr>
+        ${data.teachers.map(s => { const m = vMonth(s.id), pay = vSlotPay(m); return `
+        <tr><td>${esc(s.name)}</td>${v.roles.map(r => `<td>${m.byRole[r] || 0}</td>`).join("")}<td>${m.admin}</td>${anyRate ? `<td>${pay === null ? `<span class="meta">有角色還沒設定金額</span>` : money(pay)}</td>` : ""}<td><button class="btn" data-detail="${esc(s.id)}">${sumDetail === s.id ? "收起" : "明細"}</button></td></tr>`; }).join("")}
+      </table></div>
+    </div>
+    ${detail}
+    <div class="card">
+      <b>每時段金額（老闆自己設定）</b>
+      <div class="hint">填了才會算「時段金額小計」；沒填的角色不計算，系統不會自己假設金額。行政是每小時。</div>
+      <div class="form">
+        ${v.roles.concat(["行政"]).map(r => `<label>${esc(r)}${r === "行政" ? "（每小時）" : "（每時段）"}<input type="number" min="0" inputmode="numeric" data-rate="${esc(r)}" value="${rates[r] || ""}" placeholder="未設定"></label>`).join("")}
+      </div>
+    </div>
+    <div class="card">
+      <b>管理規則</b>
+      <div class="form" style="grid-template-columns:1fr">
+        <label>打卡開放時間<select id="set_early">${[[0, "不限制，當天隨時可以打卡"], [30, "上課前 30 分鐘才能打卡"], [60, "上課前 60 分鐘才能打卡"], [120, "上課前 120 分鐘才能打卡"]].map(([k, n]) => `<option value="${k}" ${Number(vSet().punchEarly) === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" id="set_approve" ${vSet().approve ? "checked" : ""} style="width:18px;height:18px"> 老師請假、報名、自己加班，要老闆同意才生效</label>
+        <label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" id="set_geo" ${vSet().geo ? "checked" : ""} style="width:18px;height:18px"> 打卡時記錄手機位置（老師要允許定位；拿不到位置也能打卡）</label>
+      </div>
+    </div>
+    <div class="card">
+      <b>角色清單</b>
+      <div class="hint">「${esc(LEAD_ROLE)}」負責填實到人數，其他角色只要打卡。</div>
+      ${v.roles.map(r => `
+      <div class="row" style="margin-top:8px">
+        <span>${esc(r)}</span>
+        ${r === LEAD_ROLE ? `<span class="pill gray">固定</span>` : `<button class="btn del" data-roledel="${esc(r)}">刪除</button>`}
+      </div>`).join("")}
+      <div class="planrow">
+        <input id="role_new" placeholder="新增角色，例如：攝影、備料、實習" maxlength="10">
+        <button class="btn" id="role_add">新增</button>
+      </div>
+    </div>
+    <div class="card">
+      <b>常用地點</b>
+      <div class="hint">排班時可以直接選。固定名單可以避免同一間園所出現好幾種寫法。</div>
+      ${v.venues.map(x => `
+      <div class="row" style="margin-top:8px">
+        <span>${esc(x.name)}</span>
+        <button class="btn del" data-venuedel="${esc(x.id)}">刪除</button>
+      </div>`).join("")}
+      <div class="planrow">
+        <input id="venue_new" placeholder="新增地點，例如：範例幼兒園・丁園" maxlength="30">
+        <button class="btn" id="venue_add">新增</button>
+      </div>
+    </div>`;
+}
+
+// 老師結算頁最下面：依打卡時段的結算（金額用老闆設定的每時段金額）
+function vSlotPayHTML() {
+  const v = data.visit, anyRate = Object.keys(v.rates || {}).length > 0;
+  return `
+    <div class="card">
+      <div class="row"><b>外派時段結算（依打卡與回報）</b><button class="btn" data-go="b_sum">${anyRate ? "修改每時段金額" : "設定每時段金額"}</button></div>
+      <div class="hint">老師到園所上課，依「已回報的時段數」計算。${anyRate ? "" : "還沒設定每時段金額，所以先只列時段數。"}</div>
+      <div class="gridtable"><table>
+        <tr><th>老師</th>${v.roles.map(r => `<th>${esc(r)}</th>`).join("")}<th>行政時數</th>${anyRate ? `<th>應付小計</th>` : ""}</tr>
+        ${data.teachers.map(s => { const m = vMonth(s.id), pay = vSlotPay(m); return `
+        <tr><td>${esc(s.name)}</td>${v.roles.map(r => `<td>${m.byRole[r] || 0}</td>`).join("")}<td>${m.admin}</td>${anyRate ? `<td>${pay === null ? `<span class="meta">有角色還沒設定金額</span>` : `<b>${money(pay)}</b>`}</td>` : ""}</tr>`; }).join("")}
+      </table></div>
+    </div>`;
+}
+
+function vScheduleSave() {
+  const p = vReadShiftForm("sc");
+  if (!p) return;
+  p.expect = num($("sc_expect").value);
+  const todo = $("sc_todo").value.trim();
+  if (schedEdit) {                                   // 修改既有的一堂
+    const s = vSession(schedEdit);
+    if (!s) { schedEdit = null; render(); return; }
+    if (!p.type) { toast("請填課程"); return; }
+    const dup = data.visit.sessions.find(x => x !== s && (x.day || 0) === p.day && x.slot === p.slot && vPlace(x) === p.place);
+    if (dup) { toast("同一天、同時段、同地點已經有另一堂了"); return; }
+    if ((s.day || 0) !== p.day && data.visit.logs.some(l => l.session === s.id && l.inAt)) { toast("已經有人打卡，不能改日期"); return; }
+    const known = data.visit.venues.find(x => x.name === p.place);
+    s.day = p.day; s.slot = p.slot; s.type = p.type; s.expect = p.expect; s.todo = todo;
+    if (known) { s.venue = known.id; delete s.place; } else { s.place = p.place; delete s.venue; }
+    schedEdit = null;
+    track("try", "老闆修改排班");
+    save(); render(); toast("已儲存修改");
+    const el = $("vSchedule"); if (el) el.scrollIntoView({ block: "start" });
+    return;
+  }
+  const staff = $("sc_staff").value, role = $("sc_role").value, weeks = Number($("sc_repeat").value) || 1;
+  let made = 0, skipped = 0;
+  for (let w = 0; w < weeks; w++) {
+    const q = { ...p, day: p.day + w * 7 };
+    const ex = data.visit.sessions.find(x => (x.day || 0) === q.day && x.slot === q.slot && vPlace(x) === q.place);
+    if (staff && ex && ex.staff.some(m => m.id === staff && !m.leave)) { skipped++; continue; }
+    if (staff) {
+      const clash = vClash(staff, q.day, q.slot, ex ? ex.id : null);
+      if (clash && !confirm(`${vStaff(staff).name} 在 ${dayLabel(q.day)} ${clash.slot} 已經有「${vPlace(clash)}」的班，時間重疊，還是要排嗎？`)) { skipped++; continue; }
+    }
+    const s = vFindOrMakeSession(q);
+    if (!s) return;
+    if (staff) { s.staff = s.staff.filter(m => m.id !== staff); s.staff.push({ id: staff, role }); }
+    else { s.open = s.open || []; s.open.push({ role }); }
+    if (todo) s.todo = todo;
+    if (!s.expect && q.expect) s.expect = q.expect;
+    made++;
+  }
+  if (!made) { toast(staff ? vStaff(staff).name + " 已經排在這一堂了" : "沒有新增任何排班"); return; }
+  track("try", staff ? "老闆排班" : "老闆開放報名");
+  save(); render();
+  toast(`已排班：${dayLabel(p.day)} ${p.slot} ${staff ? vStaff(staff).name : "開放報名"}（${role}）${weeks > 1 ? `，共 ${made} 週` : ""}${skipped ? `，略過 ${skipped} 筆` : ""}`);
+  const el = $("vSchedule"); if (el) el.scrollIntoView({ block: "start" });
+}
+// 把今天起 7 天的班，照樣複製到下週（請假、代課、打卡紀錄不複製）
+function vCopyWeek() {
+  const v = data.visit, src = v.sessions.filter(s => (s.day || 0) >= 0 && (s.day || 0) <= 6);
+  if (!src.length) { toast("這 7 天沒有排班可以複製"); return; }
+  if (!confirm(`要把今天起 7 天的 ${src.length} 堂班複製到下週嗎？已經存在的那一堂會略過。`)) return;
+  let made = 0;
+  src.forEach(s => {
+    const day = (s.day || 0) + 7;
+    if (v.sessions.some(x => (x.day || 0) === day && x.slot === s.slot && vPlace(x) === vPlace(s))) return;
+    const staff = s.staff.filter(m => !m.subFor && !m.pending).map(m => ({ id: m.id, role: m.role }));
+    const n = { id: "g" + Date.now().toString(36) + made, day, slot: s.slot, type: s.type, expect: s.expect || 0, staff, open: (s.open || []).map(o => ({ role: o.role })), todo: "" };
+    if (s.venue) n.venue = s.venue; else n.place = s.place;
+    v.sessions.push(n); made++;
+  });
+  track("try", "老闆複製到下週");
+  save(); render(); toast(`已複製 ${made} 堂到下週`);
+}
+function vScheduleDel(sid) {
+  const v = data.visit, s = vSession(sid);
+  if (!s) return;
+  const used = v.logs.some(l => l.session === sid && l.inAt);
+  if (!confirm(`確定刪除 ${dayLabel(s.day || 0)} ${s.slot}「${vPlace(s)}」這一堂排班嗎？` + (used ? "\n已經有老師打卡，打卡與回報紀錄會一起刪除。" : ""))) return;
+  v.sessions = v.sessions.filter(x => x.id !== sid);
+  v.logs = v.logs.filter(l => l.session !== sid);
+  if (schedEdit === sid) schedEdit = null;
+  track("try", "老闆刪除排班");
+  save(); render(); toast("已刪除這一堂排班");
+}
+// 匯出 CSV：sum 本月彙總／log 打卡明細
+function vExport(kind) {
+  const v = data.visit, q = (x) => `"${String(x == null ? "" : x).replace(/"/g, '""')}"`;
+  let head, lines, name;
+  if (kind === "sum") {
+    const anyRate = Object.keys(v.rates || {}).length > 0;
+    head = ["老師"].concat(v.roles, ["行政時數"], anyRate ? ["時段金額小計"] : []);
+    lines = data.teachers.map(t => { const m = vMonth(t.id), pay = vSlotPay(m);
+      return [t.name].concat(v.roles.map(r => m.byRole[r] || 0), [m.admin], anyRate ? [pay === null ? "未設定完整" : pay] : []); });
+    name = "範例教室_老師時段彙總_範例.csv";
+  } else {
+    head = ["日期", "時段", "地點", "課程", "老師", "角色", "打卡時間", "比上課時間晚（分）", "位置", "已回報", "實到", "應到", "補課", "主題", "預計內容", "備註"];
+    lines = vDuties("all").filter(d => (d.s.day || 0) <= 0).map(d => { const l = d.log || {};
+      return [dayLabel(d.s.day || 0), d.s.slot, vPlace(d.s), d.s.type, vStaff(d.m.id).name, d.m.role, l.inAt || "", l.late || "", l.geo || "", l.done ? "是" : "否",
+        l.actual == null ? "" : l.actual, d.s.expect || "", l.makeup || "", l.topic || "", l.plan || "", l.note || ""]; });
+    name = "範例教室_老師打卡明細_範例.csv";
+  }
+  const csv = "﻿" + [head].concat(lines).map(r => r.map(q).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+  track("try", kind === "sum" ? "匯出時段彙總" : "匯出打卡明細");
+  toast("CSV 已下載，可用 Excel 開啟");
+}
+
+// ===== 6 步導覽 =====
+const TOUR = [
+  { tab: "signup", get: () => $("signupCourses"), title: "學員線上報名",
+    text: "學員或家長用手機點開就能報名，一次可以幫全家報。名額滿了自動排候補、同一人不會重複報，報完還能自己查詢和取消。" },
+  { tab: "line", get: () => document.querySelector(".phone"), title: "LINE 自動通知（選配）",
+    text: "加選後，報名成功、上課前一天、還沒繳費，系統自動用 LINE 通知；回覆「請假」也會自動登記。沒有加選，也可以一鍵複製訊息自己貼。" },
+  { tab: "attend", get: () => { const b = document.querySelector("[data-status]"); return b ? b.closest(".card") : $("view"); }, title: "上課一鍵點名",
+    text: "上課時手機點一下就點名：每位學員直接點出席、遲到或請假。按「全部出席」更快。" },
+  { tab: "pay", get: () => document.querySelector("#view .grid"), title: "誰繳了一目了然",
+    text: "已收、待收馬上算好。沒繳的人按「複製催繳」，訊息直接貼到 LINE。" },
+  { tab: "teacher", get: () => { const b = document.querySelector("[data-slip]"); return b ? b.closest(".card") : $("view"); }, title: "老師拆帳自動算",
+    text: "每位老師可以設定抽成或鐘點費，月底自動算好，結算單一鍵複製傳給老師。" },
+  { tab: "report", get: () => document.querySelector("#view .grid"), title: "月報表一頁看完",
+    text: "收多少、付老師多少、教室留下多少，一頁看完。資料就存在教室自己的 Google 試算表，最下面可以打開範例看看。想改課程或學員，到「老闆後台 → 基本資料」就能新增、修改、刪除。" }
+];
+const TOUR_KEY = "classroom_demo_tour_seen";
+let tourStep = -1;
+
+function startTour() {
+  tourStep = 0;
+  $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "block";
+  showTourStep();
+}
+function endTour(skipped) {                             // 按「略過」或點暗色區域關掉＝略過；按最後一步的按鈕＝看完
+  track(!skipped && tourStep === TOUR.length - 1 ? "tour_done" : "tour_skip", `第 ${tourStep + 1} 步`);
+  tourStep = -1;
+  $("tourBlock").style.display = $("tourHole").style.display = $("tourTip").style.display = "none";
+  try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {}
+  tab = homeOf(role()); signupDone = null; render(); window.scrollTo(0, 0);
+  toast("導覽結束，開始自己試玩吧！");
+}
+function showTourStep() {
+  track("tour", `第 ${tourStep + 1} 步`);
+  const s = TOUR[tourStep];
+  tab = s.tab; editing = null; signupDone = null; render();
+  const el = s.get() || $("view");
+  el.scrollIntoView({ block: "center" });
+  $("tourTip").innerHTML = `
+    <div class="tour-step">功能導覽・第 ${tourStep + 1} 步／共 ${TOUR.length} 步${role() === "pub" ? "" : "（看完會回到你的首頁）"}</div>
+    <div class="name">${s.title}</div>
+    <p style="margin:6px 0 12px;font-size:14px">${s.text}</p>
+    <div class="actions" style="justify-content:space-between">
+      <button class="btn" id="tourSkip">✕ 略過導覽</button>
+      <span class="actions">
+        ${tourStep ? `<button class="btn" id="tourPrev">上一步</button>` : ""}
+        <button class="btn primary" id="tourNext">${tourStep === TOUR.length - 1 ? "開始試玩" : "下一步"}</button>
+      </span>
+    </div>`;
+  $("tourSkip").onclick = endTour;
+  if ($("tourPrev")) $("tourPrev").onclick = () => { tourStep--; showTourStep(); };
+  $("tourNext").onclick = () => { if (tourStep === TOUR.length - 1) endTour(); else { tourStep++; showTourStep(); } };
+  requestAnimationFrame(placeTour);
+}
+function placeTour() {
+  if (tourStep < 0) return;
+  const el = TOUR[tourStep].get() || $("view");
+  const r = el.getBoundingClientRect(), pad = 6;
+  const top = Math.max(r.top - pad, 4), bottom = Math.min(r.bottom + pad, innerHeight - 4);
+  Object.assign($("tourHole").style, {
+    top: top + "px", left: Math.max(r.left - pad, 4) + "px",
+    width: Math.min(r.width + pad * 2, innerWidth - 8) + "px", height: Math.max(bottom - top, 0) + "px"
+  });
+  const tip = $("tourTip");
+  const lower = (r.top + r.bottom) / 2 > innerHeight / 2;
+  tip.style.top = lower ? "12px" : "auto";
+  tip.style.bottom = lower ? "auto" : "12px";
+}
+window.addEventListener("resize", placeTour);
+window.addEventListener("scroll", placeTour, { passive: true });
+
+// ===== 畫面：今日點名 =====
+function renderAttend() {
+  if (!data.courses.length) {
+    $("view").innerHTML = `<div class="card hint">目前沒有任何課程，請到「老闆後台 → 基本資料 → 課程」新增。</div>`;
+    return;
+  }
+  if (!courseOf(courseId)) courseId = data.courses[0].id;
+  const list = recordsOf(courseId);
+  const c = courseOf(courseId);
+  const arrived = list.filter(r => r.status === "present" || r.status === "late").length;
+  const options = data.courses.map(x =>
+    `<option value="${x.id}" ${x.id === courseId ? "selected" : ""}>${esc(x.name)}（${esc(x.time)}）</option>`
+  ).join("");
+
+  let html = `
+    <div class="card">
+      <div class="row"><b>選擇課程／活動</b><span class="pill gray">實到 ${arrived} / ${list.length} 人</span></div>
+      <select id="courseSel">${options}</select>
+      <div class="meta" style="margin-bottom:8px">授課老師：${esc(teacherOf(c.teacher).name)}・${seatText(c)}</div>
+      <div class="row">
+        <span class="hint">每位學員直接點「出席／遲到／請假」；點錯了按「清除」。</span>
+        <div class="actions">
+          <button class="btn" id="goAdd">＋新增學員</button>
+          <button class="btn primary" id="allPresent">全部出席</button>
+        </div>
+      </div>
+    </div>`;
+  if (!list.length) html += `<div class="card hint">這堂課還沒有學員，按「＋新增學員」加一位試試看。</div>`;
+
+  list.forEach(r => {
+    const s = STATUS[r.status];
+    html += `
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="name">${esc(r.name)}
+              <span class="pill ${r.paid ? "paid" : "unpaid"}">${r.paid ? "已繳" : "未繳"} ${money(c.fee)}</span>
+            </div>
+            <div class="meta">${esc(r.phone)}${r.note ? "・" + esc(r.note) : ""}</div>
+          </div>
+          <span class="pill ${r.status === "none" ? "gray" : ""} ${s.cls}" style="border-radius:99px;padding:2px 8px">${s.text}</span>
+        </div>
+        <div class="seg">
+          ${["present", "late", "leave"].map(k => `<button class="btn ${r.status === k ? STATUS[k].cls + " picked" : ""}" data-status="${r.id}|${k}">${STATUS[k].text}</button>`).join("")}
+          ${r.status === "none" ? "" : `<button class="btn segclear" data-status="${r.id}|none">清除</button>`}
+        </div>
+      </div>`;
+  });
+  $("view").innerHTML = html;
+
+  $("courseSel").onchange = (e) => { courseId = e.target.value; render(); };
+  $("goAdd").onclick = () => {
+    tab = "admin"; adminTab = "student"; editing = null; presetCourse = courseId;
+    render(); window.scrollTo(0, 0);
+  };
+  $("allPresent").onclick = () => {
+    track("try", "全部出席");
+    recordsOf(courseId).forEach(r => { if (r.status === "none") r.status = "present"; });
+    save(); render(); toast("未點名的人已全部設為出席");
+  };
+  document.querySelectorAll("[data-status]").forEach(b => {
+    b.onclick = () => {
+      const [rid, st] = b.dataset.status.split("|");
+      const r = data.records.find(x => x.id === rid);
+      if (r.status === st) return;                       // 再點一次同一個狀態不會變，避免誤點
+      r.status = st;
+      track("try", "點名");
+      save(); render();
+    };
+  });
+}
+
+// ===== 畫面：學生收費 =====
+function renderPay() {
+  const act = data.records.filter(r => !r.wait);   // 候補還沒有名額，不算應收
+  const paidSum = act.filter(r => r.paid).reduce((s, r) => s + courseOf(r.course).fee, 0);
+  const unpaidSum = act.filter(r => !r.paid).reduce((s, r) => s + courseOf(r.course).fee, 0);
+  const list = act.filter(r =>
+    payFilter === "all" ? true : payFilter === "paid" ? r.paid : !r.paid
+  );
+
+  let html = `
+    <div class="card">
+      <div class="row">
+        <b>篩選繳費狀態</b>
+        <div class="filters">
+          <button class="btn ${payFilter === "all" ? "on" : ""}" data-filter="all">全部</button>
+          <button class="btn ${payFilter === "unpaid" ? "on" : ""}" data-filter="unpaid">未繳費</button>
+          <button class="btn ${payFilter === "paid" ? "on" : ""}" data-filter="paid">已繳費</button>
+        </div>
+      </div>
+      <div class="grid" style="margin:12px 0 0">
+        <div class="kpi"><div class="label">已收學費</div><div class="num green">${money(paidSum)}</div></div>
+        <div class="kpi"><div class="label">待收學費</div><div class="num red">${money(unpaidSum)}</div></div>
+      </div>
+    </div>`;
+
+  list.forEach(r => {
+    const c = courseOf(r.course);
+    const actions = r.paid
+      ? `<button class="btn primary" data-toggle="${r.id}">已繳費 ✓</button>`
+      : `<button class="btn copy" data-remind="${r.id}">複製催繳</button>
+         <button class="btn mark" data-toggle="${r.id}">標記已繳</button>`;
+    html += `
+      <div class="card row">
+        <div>
+          <div class="name">${esc(r.name)} <span class="meta">${money(c.fee)}</span> <span class="pill gray">${esc(r.method)}</span></div>
+          <div class="meta">${esc(c.name)}（${esc(c.time)}）</div>
+        </div>
+        <div class="actions">${actions}</div>
+      </div>`;
+  });
+  if (!list.length) html += `<div class="card hint">這個條件下沒有資料。</div>`;
+  $("view").innerHTML = html;
+
+  document.querySelectorAll("[data-filter]").forEach(b => {
+    b.onclick = () => { payFilter = b.dataset.filter; render(); };
+  });
+  document.querySelectorAll("[data-toggle]").forEach(b => {
+    b.onclick = () => {
+      const r = data.records.find(x => x.id === b.dataset.toggle);
+      if (r.paid && !confirm(`確定把 ${r.name} 改回「未繳費」嗎？`)) return;
+      r.paid = !r.paid;
+      track("try", "標記繳費");
+      save(); render();
+      toast(r.paid ? `${r.name} 已標記為已繳` : `${r.name} 已改回未繳`);
+    };
+  });
+  document.querySelectorAll("[data-remind]").forEach(b => {
+    b.onclick = () => {
+      const r = data.records.find(x => x.id === b.dataset.remind);
+      track("try", "複製催繳"), copyText(remindText(r)).then(() => toast("催繳訊息已複製，可直接貼到 LINE"));
+    };
+  });
+}
+
+// ===== 畫面：老師結算 =====
+function renderTeacher() {
+  let html = `
+    <div class="card hint">
+      每位老師可以設定不同的拆帳方式：<b>照實收學費抽成</b>，或<b>按堂給固定鐘點費</b>。改了設定，金額會馬上重算。
+    </div>`;
+
+  let totalOwed = 0, totalPaid = 0;
+
+  data.teachers.forEach(t => {
+    const courses = data.courses.filter(c => c.teacher === t.id);
+    const owed = courses.reduce((s, c) => s + teacherShare(c), 0);
+    totalOwed += owed;
+    if (t.settled) totalPaid += owed;
+
+    const rows = courses.map(c => {
+      const list = recordsOf(c.id);
+      const arr = list.filter(r => r.status === "present" || r.status === "late").length;
+      return `
+        <tr>
+          <td>${esc(c.name)}<div class="meta">${esc(c.time)}・${c.sessions} 堂</div></td>
+          <td>${arr}/${list.length}</td>
+          <td>${money(collectedOf(c))}</td>
+          <td class="orange">${money(teacherShare(c))}</td>
+        </tr>`;
+    }).join("");
+
+    html += `
+      <div class="card">
+        <div class="row">
+          <div class="name">${esc(t.name)}</div>
+          <span class="pill ${t.settled ? "paid" : "unpaid"}">${t.settled ? "本月已付" : "本月未付"}</span>
+        </div>
+        <div class="rule">
+          拆帳方式
+          <select data-mode="${t.id}">
+            <option value="pct" ${t.mode === "pct" ? "selected" : ""}>照實收學費抽成</option>
+            <option value="hour" ${t.mode === "hour" ? "selected" : ""}>按堂給鐘點費</option>
+          </select>
+          <input type="number" min="0" data-value="${t.id}" value="${t.value}">
+          <span>${t.mode === "pct" ? "%" : "元／堂"}</span>
+        </div>
+        <table>
+          <tr><th>課程</th><th>出席</th><th>實收學費</th><th>老師應得</th></tr>
+          ${rows}
+        </table>
+        <div class="total"><span>本月應付 ${esc(t.name)}</span><b class="orange">${money(owed)}</b></div>
+        <div class="actions" style="margin-top:10px">
+          <button class="btn copy" data-slip="${t.id}">複製結算單</button>
+          <button class="btn ${t.settled ? "primary" : "mark"}" data-settle="${t.id}">${t.settled ? "已付款 ✓" : "標記已付"}</button>
+        </div>
+      </div>`;
+  });
+
+  html = `
+    <div class="grid">
+      <div class="kpi"><div class="label">本月應付老師</div><div class="num orange">${money(totalOwed)}</div></div>
+      <div class="kpi"><div class="label">還沒付給老師</div><div class="num red">${money(totalOwed - totalPaid)}</div></div>
+    </div>` + html;
+
+  $("view").innerHTML = html;
+
+  document.querySelectorAll("[data-mode]").forEach(s => {
+    s.onchange = () => {
+      const t = teacherOf(s.dataset.mode);
+      t.mode = s.value;
+      t.value = t.mode === "pct" ? 60 : 1500;
+      track("try", "改拆帳方式");
+      save(); render();
+      toast(`${t.name} 改為「${ruleText(t)}」`);
+    };
+  });
+  document.querySelectorAll("[data-value]").forEach(inp => {
+    inp.onchange = () => {
+      const t = teacherOf(inp.dataset.value);
+      const v = Number(inp.value);
+      if (isNaN(v) || v < 0 || (t.mode === "pct" && v > 100)) {
+        toast(t.mode === "pct" ? "抽成請填 0～100" : "金額不能是負數");
+        render(); return;
+      }
+      t.value = v;
+      track("try", "改拆帳金額");
+      save(); render();
+    };
+  });
+  document.querySelectorAll("[data-settle]").forEach(b => {
+    b.onclick = () => {
+      const t = teacherOf(b.dataset.settle);
+      if (t.settled && !confirm(`確定把 ${t.name} 改回「未付款」嗎？`)) return;
+      t.settled = !t.settled;
+      track("try", "標記付老師");
+      save(); render();
+      toast(t.settled ? `${t.name} 已標記為已付款` : `${t.name} 已改回未付款`);
+    };
+  });
+  document.querySelectorAll("[data-slip]").forEach(b => {
+    b.onclick = () => {
+      const t = teacherOf(b.dataset.slip);
+      track("try", "複製結算單"), copyText(slipText(t)).then(() => toast("結算單已複製，可直接貼到 LINE"));
+    };
+  });
+}
+
+// ===== 畫面：月報表 =====
+function renderReport() {
+  let due = 0, got = 0, arrived = 0, owed = 0;
+  const rows = data.courses.map(c => {
+    const list = recordsOf(c.id);
+    const cGot = collectedOf(c);
+    const cDue = list.length * c.fee;
+    const cArr = list.filter(r => r.status === "present" || r.status === "late").length;
+    const cOwed = teacherShare(c);
+    due += cDue; got += cGot; arrived += cArr; owed += cOwed;
+    return { c, total: list.length, arr: cArr, got: cGot, owed: cOwed };
+  });
+  const actN = data.records.filter(r => !r.wait).length;
+  const rate = actN ? Math.round(arrived / actN * 100) : 0;
+  const net = got - owed;
+
+  let html = `
+    <div class="grid">
+      <div class="kpi"><div class="label">本月應收學費</div><div class="num">${money(due)}</div></div>
+      <div class="kpi"><div class="label">目前實收學費</div><div class="num green">${money(got)}</div></div>
+      <div class="kpi"><div class="label">尚未收到學費</div><div class="num red">${money(due - got)}</div></div>
+      <div class="kpi"><div class="label">應付老師</div><div class="num orange">${money(owed)}</div></div>
+      <div class="kpi"><div class="label">教室實際留下</div><div class="num ${net >= 0 ? "blue" : "red"}">${money(net)}</div></div>
+      <div class="kpi"><div class="label">整體出席率（含遲到）</div><div class="num blue">${rate}%</div></div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <b>各課程收支總覽</b>
+        <button class="btn dark" id="csvBtn">匯出對帳 CSV</button>
+      </div>
+      <table>
+        <tr><th>課程</th><th>出席</th><th>實收</th><th>付老師</th><th>留下</th></tr>
+        ${rows.map(x => `
+          <tr>
+            <td>${esc(x.c.name)}<div class="meta">${esc(teacherOf(x.c.teacher).name)}</div></td>
+            <td>${x.arr}/${x.total}</td>
+            <td class="green">${money(x.got)}</td>
+            <td class="orange">${money(x.owed)}</td>
+            <td class="${x.got - x.owed >= 0 ? "blue" : "red"}">${money(x.got - x.owed)}</td>
+          </tr>`).join("")}
+      </table>
+    </div>
+    ${net < 0 ? `<div class="notice">⚠️ 目前應付老師的錢比實收學費還多，通常是有學費還沒收齊，或鐘點費設定偏高。</div>` : ""}
+    <div class="notice">💡 正式版的資料會存在教室自己的 Google 試算表裡，不用付主機月費。萬一當天網路出問題，也可以直接打開試算表手動點名和對帳。
+      <div style="margin-top:8px"><a class="btn dark" style="display:inline-block;text-decoration:none" href="${SHEET_URL}" target="_blank" rel="noopener">📊 看範例試算表長什麼樣子</a></div></div>`;
+  $("view").innerHTML = html;
+
+  $("csvBtn").onclick = () => { track("try", "匯出 CSV"); exportCSV(); };
+  const sheetLink = document.querySelector('a[href*="pubhtml"]');
+  if (sheetLink) sheetLink.onclick = () => track("sheet", "看範例試算表");
+}
+
+function exportCSV() {
+  const head = ["課程", "時間", "老師", "學員", "電話", "費用", "名額狀態", "繳費狀態", "付款方式", "出席狀態", "備註"];
+  const lines = data.records.map(r => {
+    const c = courseOf(r.course);
+    return [c.name, c.time, teacherOf(c.teacher).name, r.name, r.phone, c.fee, r.wait ? "候補" : "正取", r.paid ? "已繳" : "未繳", r.method, STATUS[r.status].text, r.note]
+      .map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
+  });
+  const csv = "﻿" + [head.join(","), ...lines].join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "範例教室_對帳表_範例.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+  toast("CSV 已下載，可用 Excel 開啟");
+}
+
+// ===== 畫面：後台管理（新增／修改／刪除） =====
+const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(t)}</option>`;
+const val = (id) => $(id).value.trim();
+
+function renderAdmin() {
+  const tabs = [["student", "學員"], ["course", "課程"], ["teacher", "老師"]];
+  let html = `
+    <div class="card">
+      <div class="row"><b>基本資料</b><span class="pill gray">可新增・修改・刪除</span></div>
+      <div class="hint" style="margin-top:4px">試玩版可以隨意改，改壞了按右上角「重置範例」就會恢復。</div>
+      <div class="filters" style="margin-top:10px">
+        ${tabs.map(([k, t]) => `<button class="btn ${adminTab === k ? "on" : ""}" data-admin="${k}">${t}</button>`).join("")}
+      </div>
+    </div>`;
+  if (adminTab === "student") html += adminStudentHTML();
+  else if (adminTab === "course") html += adminCourseHTML();
+  else html += adminTeacherHTML();
+  $("view").innerHTML = html;
+
+  document.querySelectorAll("[data-admin]").forEach(b => {
+    b.onclick = () => { adminTab = b.dataset.admin; editing = null; presetCourse = null; render(); };
+  });
+  document.querySelectorAll("[data-edit]").forEach(b => {
+    b.onclick = () => { editing = b.dataset.edit; render(); window.scrollTo(0, 0); };
+  });
+  document.querySelectorAll("[data-del]").forEach(b => {
+    b.onclick = () => removeItem(b.dataset.del);
+  });
+  const cancel = $("f_cancel");
+  if (cancel) cancel.onclick = () => { editing = null; render(); };
+  const saveBtn = $("f_save");
+  if (saveBtn) saveBtn.onclick = saveItem;
+  document.querySelectorAll("[data-seat]").forEach(b => {
+    b.onclick = () => {
+      const r = data.records.find(x => x.id === b.dataset.seat);
+      r.wait = false;
+      track("try", "後台候補轉正取");
+      save(); render();
+      toast(`${r.name} 已改為正取（要不要超收，由老闆決定）`);
+    };
+  });
+}
+
+// ---- 學員 ----
+function adminStudentHTML() {
+  if (!data.courses.length) return `<div class="card hint">請先到「課程」新增至少一堂課，才能加學員。</div>`;
+  const r = editing ? data.records.find(x => x.id === editing) : null;
+  const cur = r || { name: "", phone: "", course: presetCourse || courseId || data.courses[0].id, method: "轉帳", paid: false, note: "" };
+  let html = `
+    <div class="card">
+      <b>${r ? "修改學員：" + esc(r.name) : "＋ 新增學員"}</b>
+      <div class="form">
+        <label>姓名<input id="f_name" type="text" value="${esc(cur.name)}" placeholder="例如：王小明"></label>
+        <label>電話<input id="f_phone" type="tel" value="${esc(cur.phone)}" placeholder="0900-000-000"></label>
+        <label class="full">報名課程<select id="f_course">${data.courses.map(c => opt(c.id, `${c.name}（${c.time}）`, cur.course)).join("")}</select></label>
+        <label>付款方式<select id="f_method">${opt("轉帳", "轉帳", cur.method)}${opt("現金", "現金", cur.method)}</select></label>
+        <label>繳費狀態<select id="f_paid">${opt("0", "未繳", cur.paid ? "1" : "0")}${opt("1", "已繳", cur.paid ? "1" : "0")}</select></label>
+        <label class="full">備註<input id="f_note" type="text" value="${esc(cur.note)}" placeholder="選填"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        ${r ? `<button class="btn" id="f_cancel">取消</button>` : ""}
+        <button class="btn primary" id="f_save">${r ? "儲存修改" : "新增學員"}</button>
+      </div>
+    </div>
+    <div class="hint" style="margin:4px 2px 8px">目前共 ${data.records.length} 位學員報名紀錄</div>`;
+  data.records.forEach(x => {
+    const c = courseOf(x.course);
+    html += `
+      <div class="card row">
+        <div>
+          <div class="name">${esc(x.name)} ${x.wait ? `<span class="pill gray">候補</span>` : `<span class="pill ${x.paid ? "paid" : "unpaid"}">${x.paid ? "已繳" : "未繳"}</span>`}</div>
+          <div class="meta">${esc(c ? c.name : "（課程已刪除）")}・${esc(x.phone)}${x.code ? "・查詢碼 " + esc(x.code) : ""}</div>
+        </div>
+        <div class="actions">
+          ${x.wait ? `<button class="btn mark" data-seat="${x.id}">轉正取</button>` : ""}
+          <button class="btn" data-edit="${x.id}">修改</button>
+          <button class="btn del" data-del="${x.id}">刪除</button>
+        </div>
+      </div>`;
+  });
+  return html;
+}
+
+// ---- 課程 ----
+function adminCourseHTML() {
+  if (!data.teachers.length) return `<div class="card hint">請先到「老師」新增至少一位老師，才能開課。</div>`;
+  const c = editing ? courseOf(editing) : null;
+  const cur = c || { name: "", time: "", fee: "", teacher: data.teachers[0].id, sessions: 1, cap: 0 };
+  let html = `
+    <div class="card">
+      <b>${c ? "修改課程：" + esc(c.name) : "＋ 新增課程"}</b>
+      <div class="form">
+        <label class="full">課程名稱<input id="f_name" type="text" value="${esc(cur.name)}" placeholder="例如：週三黏土手作班"></label>
+        <label>上課時間<input id="f_time" type="text" value="${esc(cur.time)}" placeholder="例如：每週六 14:00 或 12/10 19:00"></label>
+        <label>每人費用（元）<input id="f_fee" type="number" min="0" value="${esc(cur.fee)}" placeholder="例如：600"></label>
+        <label>授課老師<select id="f_teacher">${data.teachers.map(t => opt(t.id, t.name, cur.teacher)).join("")}</select></label>
+        <label>堂數<input id="f_sessions" type="number" min="1" value="${esc(cur.sessions)}"></label>
+        <label class="full">名額上限（填 0＝不限；滿了自動排候補）<input id="f_cap" type="number" min="0" value="${esc(capOf(cur))}"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        ${c ? `<button class="btn" id="f_cancel">取消</button>` : ""}
+        <button class="btn primary" id="f_save">${c ? "儲存修改" : "新增課程"}</button>
+      </div>
+    </div>
+    <div class="hint" style="margin:4px 2px 8px">目前共 ${data.courses.length} 堂課</div>`;
+  data.courses.forEach(x => {
+    const t = teacherOf(x.teacher);
+    html += `
+      <div class="card row">
+        <div>
+          <div class="name">${esc(x.name)} <span class="meta">${money(x.fee)}</span></div>
+          <div class="meta">${esc(x.time)}・${esc(t ? t.name : "未指定")}・${seatText(x)}</div>
+        </div>
+        <div class="actions">
+          <button class="btn" data-edit="${x.id}">修改</button>
+          <button class="btn del" data-del="${x.id}">刪除</button>
+        </div>
+      </div>`;
+  });
+  return html;
+}
+
+// ---- 老師 ----
+function adminTeacherHTML() {
+  const t = editing ? teacherOf(editing) : null;
+  const cur = t || { name: "", mode: "pct", value: 60 };
+  let html = `
+    <div class="card">
+      <b>${t ? "修改老師：" + esc(t.name) : "＋ 新增老師"}</b>
+      <div class="form">
+        <label class="full">老師稱呼<input id="f_name" type="text" value="${esc(cur.name)}" placeholder="例如：林老師"></label>
+        <label>拆帳方式<select id="f_mode">${opt("pct", "照實收學費抽成（%）", cur.mode)}${opt("hour", "按堂給鐘點費（元／堂）", cur.mode)}</select></label>
+        <label>抽成 % 或 每堂金額<input id="f_value" type="number" min="0" value="${esc(cur.value)}"></label>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        ${t ? `<button class="btn" id="f_cancel">取消</button>` : ""}
+        <button class="btn primary" id="f_save">${t ? "儲存修改" : "新增老師"}</button>
+      </div>
+    </div>
+    <div class="hint" style="margin:4px 2px 8px">目前共 ${data.teachers.length} 位老師</div>`;
+  data.teachers.forEach(x => {
+    const n = data.courses.filter(c => c.teacher === x.id).length;
+    html += `
+      <div class="card row">
+        <div>
+          <div class="name">${esc(x.name)}</div>
+          <div class="meta">${esc(ruleText(x))}・負責 ${n} 堂課</div>
+        </div>
+        <div class="actions">
+          <button class="btn" data-edit="${x.id}">修改</button>
+          <button class="btn del" data-del="${x.id}">刪除</button>
+        </div>
+      </div>`;
+  });
+  return html;
+}
+
+function saveItem() {
+  const name = val("f_name");
+  if (!name) { toast("名稱不能空白"); return; }
+  let extra = "";
+
+  if (adminTab === "student") {
+    const fields = { name, phone: val("f_phone"), course: val("f_course"), method: val("f_method"), paid: val("f_paid") === "1", note: val("f_note") };
+    if (editing) Object.assign(data.records.find(x => x.id === editing), fields);
+    else {
+      const wait = seatsLeft(courseOf(fields.course)) <= 0;
+      data.records.push({ id: uid("r"), code: newCode(), status: "none", wait, ...fields });
+      if (wait) extra = "（名額已滿，先排候補；要超收可按「轉正取」）";
+    }
+    courseId = fields.course;
+  } else if (adminTab === "course") {
+    const fee = Number(val("f_fee")), sessions = Number(val("f_sessions"));
+    if (val("f_fee") === "" || isNaN(fee) || fee < 0) { toast("費用請填 0 以上的數字"); return; }
+    if (isNaN(sessions) || sessions < 1) { toast("堂數至少 1 堂"); return; }
+    const cap = Number(val("f_cap") || 0);
+    if (isNaN(cap) || cap < 0) { toast("名額上限請填 0 以上的數字（0＝不限）"); return; }
+    const fields = { name, time: val("f_time") || "時間未定", fee, teacher: val("f_teacher"), sessions, cap: Math.floor(cap) };
+    if (editing) { Object.assign(courseOf(editing), fields); extra = upText(promote(editing)); }
+    else { const id = uid("c"); data.courses.push({ id, ...fields }); courseId = id; }
+  } else {
+    const mode = val("f_mode"), value = Number(val("f_value"));
+    if (isNaN(value) || value < 0 || (mode === "pct" && value > 100)) { toast(mode === "pct" ? "抽成請填 0～100" : "金額不能是負數"); return; }
+    const fields = { name, mode, value };
+    if (editing) Object.assign(teacherOf(editing), fields);
+    else data.teachers.push({ id: uid("t"), settled: false, ...fields });
+  }
+  track("try", `後台${editing ? "修改" : "新增"}${{ student: "學員", course: "課程", teacher: "老師" }[adminTab]}`);
+  toast((editing ? `已儲存「${name}」` : `已新增「${name}」`) + extra);
+  editing = null; presetCourse = null;
+  save(); render();
+}
+
+function removeItem(id) {
+  if (adminTab === "student") {
+    const r = data.records.find(x => x.id === id);
+    if (!confirm(`確定刪除學員「${r.name}」嗎？`)) return;
+    data.records = data.records.filter(x => x.id !== id);
+    toast(`已刪除「${r.name}」` + upText(promote(r.course)));
+  } else if (adminTab === "course") {
+    const c = courseOf(id);
+    const n = allOf(id).length;
+    if (!confirm(`確定刪除課程「${c.name}」嗎？` + (n ? `\n這堂課的 ${n} 筆學員報名紀錄也會一起刪除。` : ""))) return;
+    data.courses = data.courses.filter(x => x.id !== id);
+    data.records = data.records.filter(x => x.course !== id);
+    if (courseId === id) courseId = data.courses[0] ? data.courses[0].id : null;
+    toast(`已刪除「${c.name}」`);
+  } else {
+    const t = teacherOf(id);
+    const n = data.courses.filter(c => c.teacher === id).length;
+    if (n) { toast(`${t.name} 還有 ${n} 堂課，請先把課程改給別的老師或刪除`); return; }
+    const sh = data.visit.sessions.filter(x => x.staff.some(m => m.id === id)).length;
+    if (sh) { toast(`${t.name} 還有 ${sh} 堂排班或打卡紀錄，不能刪除`); return; }
+    if (!confirm(`確定刪除老師「${t.name}」嗎？`)) return;
+    data.teachers = data.teachers.filter(x => x.id !== id);
+    toast(`已刪除「${t.name}」`);
+  }
+  if (editing === id) editing = null;
+  track("try", `後台刪除${{ student: "學員", course: "課程", teacher: "老師" }[adminTab]}`);
+  save(); render();
+}
+
+// ===== 主控 =====
+// 老闆後台（ERP 樣式）的頁面：頁籤代號 → 標題
+// ===== 登入與首頁 =====
+// Demo 的登入只是示範流程：帳號是老師的順序（teacher1、teacher2…）或 boss，密碼都是 1234。
+// 正式版每個人有自己的帳號密碼，老師只看得到自己的資料。
+const WHO_KEY = "classroom_demo_who", DEMO_PW = "1234";
+let who = null;              // 目前登入的人：{ role: "teacher" | "boss", id }；null＝還沒登入（家長／訪客）
+let returnTo = null;         // 登入後要回去的頁面（例如從 LINE 連結點進來）
+try { who = JSON.parse(localStorage.getItem(WHO_KEY) || "null"); } catch (e) {}
+const role = () => {
+  if (document.body.classList.contains("locked")) return "pub";   // 還沒輸入試玩帳號：一律當訪客，不顯示上次登入的畫面
+  if (who && who.role === "teacher" && !data.teachers.some(t => t.id === who.id)) who = null;
+  return who ? who.role : "pub";
+};
+const accountOf = (t) => "teacher" + (data.teachers.indexOf(t) + 1);
+const homeOf = (r) => r === "boss" ? "dash" : "home";
+const canOpen = (r, t) => r === "boss" ? ((t in ERP_PAGES && pageOn(t)) || t === "login" || t === "attend")
+  : r === "teacher" ? ["home", "checkin", "attend", "login"].includes(t)
+  : ["home", "signup", "login"].includes(t);
+function loginAs(r, id) {
+  who = r === "boss" ? { role: "boss" } : { role: "teacher", id };
+  try { localStorage.setItem(WHO_KEY, JSON.stringify(who)); } catch (e) {}
+  if (r === "teacher") { visitStaff = id; visitSub.teacher = "today"; }
+  track("try", "登入：" + (r === "boss" ? "老闆" : "老師"));
+  tab = returnTo && canOpen(r, returnTo) ? returnTo : homeOf(r);
+  returnTo = null;
+  render(); window.scrollTo(0, 0);
+  toast(r === "boss" ? "已登入老闆後台" : `${vStaff(id).name}，歡迎回來`);
+}
+function logout() {
+  who = null;
+  try { localStorage.removeItem(WHO_KEY); } catch (e) {}
+  tab = "home"; render(); window.scrollTo(0, 0); toast("已登出");
+}
+const noticesFor = (r) => (data.notices || []).filter(n => n.to === "all" || (r === "teacher" && n.to === "teacher") || (r === "pub" && n.to === "public") || r === "boss")
+  .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0));
+function noticeBoardHTML(r) {
+  const list = noticesFor(r);
+  return `
+    <div class="card">
+      <b>📣 公佈欄</b>
+      ${list.map(n => `
+      <div class="noticeitem">${n.pin ? `<span class="pill unpaid">置頂</span> ` : ""}${esc(n.text)}<div class="meta">${esc(n.date || "")}${r === "teacher" && n.to === "teacher" ? "・給老師" : ""}</div></div>`).join("") || `<div class="meta" style="margin-top:8px">目前沒有公告。</div>`}
+    </div>`;
+}
+const goTab = (t, sub) => {
+  if (t === "checkin" && sub === "today") t = "home";                       // 老師的「今天」就是首頁
+  if (sub) visitSub.teacher = sub; tab = t; render(); window.scrollTo(0, 0); };
+
+function renderHome() {
+  $("view").innerHTML = `
+    <div class="card hero">
+      <div class="herotitle">範例教室</div>
+      <div class="meta">幼兒美術・彩陶・繪本手作｜到園所上課，也在教室開班</div>
+    </div>
+    <div class="quick">
+      <button data-home="signup"><span class="qi">✍️</span>我要報名<small>選課程、填資料，名額滿了自動排候補</small></button>
+      <button data-home="lookup"><span class="qi">🔎</span>查詢我的報名<small>用電話和查詢碼，自己查、自己取消</small></button>
+      <button data-home="login"><span class="qi">👩‍🏫</span>老師登入<small>看今天的班、打卡、請假</small></button>
+      <button data-home="login"><span class="qi">🗂</span>老闆登入<small>排班、收費、結算、報表</small></button>
+    </div>
+    ${noticeBoardHTML("pub")}
+    <div class="card">
+      <div class="row"><b>近期課程</b><button class="btn" data-home="signup">去報名</button></div>
+      ${data.courses.map(c => `
+      <div class="row" style="margin-top:10px">
+        <div><div class="name">${esc(c.name)}</div><div class="meta">${esc(c.time)}・${esc((teacherOf(c.teacher) || {}).name || "")}・${money(c.fee)}</div></div>
+        <span class="pill gray">${esc(seatText(c))}</span>
+      </div>`).join("")}
+    </div>`;
+  document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => {
+    const k = b.dataset.home;
+    if (k === "lookup") { tab = "signup"; render(); const el = document.querySelector("#lookupCard, [id^=lk_]"); if (el) el.scrollIntoView({ block: "center" }); else window.scrollTo(0, document.body.scrollHeight); return; }
+    goTab(k);
+  });
+}
+
+// 老師的「今天」：問候、公告、待辦，下面接今天每一堂的打卡卡片，最後是教室課程點名
+function vTodayHeadHTML() {
+  const me = role() === "teacher" ? who.id : visitStaff;
+  const t = vStaff(me), d = new Date(), h = d.getHours();
+  const mineAll = []; data.visit.sessions.forEach(s => s.staff.forEach(m => { if (m.id === me && (s.day || 0) >= 0) mineAll.push({ s, m, log: vLog(s.id, m.id) }); }));
+  const noPlan = mineAll.filter(x => (x.s.day || 0) > 0 && isOn(x.m) && !(x.log && x.log.plan)).length;
+  const waiting = mineAll.filter(x => x.m.pending || x.m.leaveReq).length;
+  const opens = vOpenings().filter(o => o.who !== me && !o.s.staff.some(m => m.id === me && !m.leave)).length;
+  const tmr = vMyDay(1);
+  const todos = [
+    [noPlan, `之後有 ${noPlan} 堂還沒填要做什麼`, "去填"],
+    [waiting, `${waiting} 筆申請等老闆同意`, "查看"],
+    [opens, `有 ${opens} 個班可以報名（開放或代課）`, "去看看"]
+  ].filter(x => x[0] > 0);
+  return `
+    <div class="card hero">
+      <div class="herotitle">${esc(t.name)}，${h < 11 ? "早安" : h < 18 ? "午安" : "晚安"}</div>
+      <div class="meta">${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）${tmr.on ? `・明天有 ${tmr.on} 堂班` : "・明天沒有班"}</div>
+      ${todos.map(x => `<div class="todo-row"><span>${esc(x[1])}</span><button class="btn" data-hgo="checkin|shifts">${x[2]}</button></div>`).join("")}
+    </div>
+    ${noticeBoardHTML("teacher")}
+    <div class="daytitle" style="margin:4px 2px 8px"><b>今天的班</b></div>`;
+}
+function vTodayAttendHTML() {
+  const me = role() === "teacher" ? who.id : visitStaff;
+  const mine = data.courses.filter(c => c.teacher === me);
+  if (!mine.length) return "";
+  return `
+    <div class="card">
+      <b>教室課程點名</b>
+      ${mine.map(c => {
+        const list = recordsOf(c.id), done = list.filter(r => r.status !== "none").length;
+        return `<div class="todo-row"><span>${esc(c.name)}<div class="meta">${esc(c.time)}・已點 ${done}/${list.length}</div></span><button class="btn primary" data-attgo="${esc(c.id)}">點名</button></div>`;
+      }).join("")}
+    </div>`;
+}
+
+function renderLoginPage() {
+  const r = role();
+  if (r !== "pub") {
+    $("view").innerHTML = `
+      <div class="card narrow" style="text-align:center">
+        <div class="herotitle">${r === "boss" ? "老闆" : esc(vStaff(who.id).name)}</div>
+        <div class="meta">目前登入的身分：${r === "boss" ? "老闆（管理後台）" : "老師"}</div>
+        <button class="btn primary" id="lgHome" style="width:100%;margin-top:14px;padding:12px">回${r === "boss" ? "老闆後台" : "首頁"}</button>
+        <button class="btn" id="lgOut" style="width:100%;margin-top:8px;padding:12px">登出／換一個身分</button>
+      </div>`;
+    $("lgHome").onclick = () => goTab(homeOf(r));
+    $("lgOut").onclick = logout;
+    return;
+  }
+  $("view").innerHTML = `
+    <div class="card narrow">
+      <b>Demo 帳號（點一下直接登入）</b>
+      <div class="hint">正式版每個人用自己的帳號密碼；老師只看得到自己的班和紀錄。</div>
+      ${data.teachers.map(t => `
+      <div class="row" style="margin-top:8px"><span>${esc(t.name)}<span class="meta">　${accountOf(t)}／${DEMO_PW}</span></span><button class="btn" data-quick="teacher|${esc(t.id)}">用老師身分登入</button></div>`).join("")}
+      <div class="row" style="margin-top:8px"><span>老闆<span class="meta">　boss／${DEMO_PW}</span></span><button class="btn" data-quick="boss|">用老闆身分登入</button></div>
+    </div>
+    <div class="card narrow">
+      <b style="font-size:18px">登入</b>
+      ${returnTo ? `<div class="notice" style="margin:8px 0 0">請先登入，登入後會直接打開你要看的那一頁。</div>` : ""}
+      <div class="form" style="grid-template-columns:1fr">
+        <label>帳號<input id="lg_user" autocomplete="off" autocapitalize="none" placeholder="例如 teacher1"></label>
+        <label>密碼<input id="lg_pw" type="password" placeholder="Demo 密碼是 1234"></label>
+      </div>
+      <div class="msg" id="lg_msg" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:4px"></div>
+      <button class="btn primary" id="lg_go" style="width:100%;padding:12px">登入</button>
+      <div class="hint" style="margin-top:8px">家長報名不用登入，直接點上面的「我要報名」。</div>
+    </div>`;
+  const go = () => {
+    const u = $("lg_user").value.trim().toLowerCase(), pw = $("lg_pw").value;
+    const t = data.teachers.find(x => accountOf(x) === u);
+    if (!u || !pw) { $("lg_msg").textContent = "請輸入帳號和密碼"; return; }
+    if (pw !== DEMO_PW || (u !== "boss" && !t)) { $("lg_msg").textContent = "帳號或密碼不對（Demo 帳號列在下面）"; return; }
+    loginAs(u === "boss" ? "boss" : "teacher", t && t.id);
+  };
+  $("lg_go").onclick = go;
+  $("lg_pw").onkeydown = (e) => { if (e.key === "Enter") go(); };
+  document.querySelectorAll("[data-quick]").forEach(b => b.onclick = () => { const [r2, id] = b.dataset.quick.split("|"); loginAs(r2, id); });
+}
+
+// 老闆後台：公佈欄（發給全部、只給老師、或只放公開首頁）
+function renderNoticeAdmin() {
+  const TO = { all: "全部（老師＋公開首頁）", teacher: "只給老師", public: "只放公開首頁" };
+  $("view").innerHTML = `
+    <div class="card">
+      <b>新增公告</b>
+      <div class="form">
+        <label class="full">內容<input id="nt_text" maxlength="80" placeholder="例如：12/20 教室大掃除，當天停課一次"></label>
+        <label>給誰看<select id="nt_to">${Object.keys(TO).map(k => `<option value="${k}">${TO[k]}</option>`).join("")}</select></label>
+        <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text)"><input type="checkbox" id="nt_pin" style="width:18px;height:18px"> 置頂</label>
+      </div>
+      <div class="actions" style="margin-top:10px"><button class="btn dark" id="nt_add">發布</button></div>
+    </div>
+    <div class="card">
+      <b>目前的公告</b>
+      ${(data.notices || []).length ? `
+      <div class="gridtable"><table>
+        <tr><th>內容</th><th>給誰看</th><th>日期</th><th>操作</th></tr>
+        ${data.notices.map(n => `
+        <tr><td style="text-align:left">${n.pin ? "【置頂】" : ""}${esc(n.text)}</td><td>${TO[n.to] || ""}</td><td>${esc(n.date || "")}</td>
+          <td><button class="btn del" data-ntdel="${esc(n.id)}">刪除</button></td></tr>`).join("")}
+      </table></div>` : `<div class="meta" style="margin-top:8px">還沒有公告。</div>`}
+    </div>`;
+  $("nt_add").onclick = () => {
+    const text = $("nt_text").value.trim();
+    if (!text) { toast("請輸入公告內容"); return; }
+    const d = new Date();
+    data.notices = data.notices || [];
+    data.notices.unshift({ id: "n" + Date.now().toString(36), to: $("nt_to").value, pin: $("nt_pin").checked, date: (d.getMonth() + 1) + "/" + d.getDate(), text });
+    track("try", "老闆發公告");
+    save(); render(); toast("已發布");
+  };
+  document.querySelectorAll("[data-ntdel]").forEach(b => b.onclick = () => { data.notices = data.notices.filter(n => n.id !== b.dataset.ntdel); save(); render(); toast("已刪除公告"); });
+}
+
+// ===== 方案與選配：基本版全部都有，選配用開關打開 =====
+function renderOpts() {
+  const o = data.opts;
+  const base = ["家長線上報名、查詢、取消、候補", "老師打卡拍照、課後回報", "老師班表、請假、接開放的班",
+    "排班管理（清單、週曆、月曆、複製到下週）、指定代課", "學生點名", "學生收費、複製催繳訊息",
+    "老師結算（抽成或按堂）、結算單", "月報表", "今日總覽", "基本資料、公佈欄", "開關：請假要老闆同意、打卡記錄位置"];
+  const opt = [
+    ["line", "LINE 自動通知", "報名成功、課前提醒、催繳、結算單自動用 LINE 傳。要教室的 LINE 官方帳號。"],
+    ["adv", "進階結算", "外派時段金額、時段彙總、打卡明細與對帳匯出 CSV。"]
+  ];
+  const todo = ["週月戰情版加警示", "行政獨立身分", "師資履歷管理", "收據、退費、補課登記"];
+  $("view").innerHTML = `
+    <div class="card">
+      <b>基本版（全部都有）</b>
+      <ul style="margin:8px 0 0;padding-left:20px;line-height:1.8">${base.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div class="hint" style="margin-top:6px">打卡照片在正式版存教室自己的 Google 雲端硬碟；Demo 的照片只留在這支手機。</div>
+    </div>
+    <div class="card">
+      <b>選配模組</b>
+      <div class="hint" style="margin-top:4px">打開就能在後台看到這個功能。Demo 預設關閉，正式版依教室需要加選。</div>
+      ${opt.map(([k, n, d]) => `
+      <label class="optrow"><input type="checkbox" data-opt="${k}" ${o[k] ? "checked" : ""}>
+        <span><b>${esc(n)}</b><div class="meta">${esc(d)}</div></span></label>`).join("")}
+      ${todo.map(n => `
+      <div class="optrow off"><input type="checkbox" disabled><span><b>${esc(n)}</b><div class="meta">尚未製作，正式版另外開發</div></span></div>`).join("")}
+    </div>`;
+  document.querySelectorAll("[data-opt]").forEach(i => i.onchange = () => {
+    data.opts[i.dataset.opt] = i.checked; save();
+    track("try", (i.checked ? "打開" : "關閉") + "選配：" + i.closest("label").querySelector("b").textContent);
+    render(); toast(i.checked ? "已打開，可以到後台看看" : "已關閉");
+  });
+}
+
+const ERP_PAGES = { dash: "今日總覽", b_today: "到班與回報", b_sched: "排班管理", b_sum: "時段彙總（選配）", teacher: "老師結算", pay: "學生收費", report: "月報表", admin: "基本資料", b_notice: "公佈欄", line: "LINE 通知（選配）", opts: "方案與選配" };
+// 老闆後台收成五個選單，每個選單底下的頁面用上方的小分頁切換
+const GROUPS = [
+  ["today", "今天", ["dash", "b_today"]],
+  ["sched", "排班", ["b_sched"]],
+  ["stu", "學生", ["attend", "pay"]],
+  ["money", "結算", ["teacher", "b_sum", "report"]],
+  ["set", "設定", ["admin", "b_notice", "line", "opts"]]
+];
+const grpOf = (t) => GROUPS.find(g => g[2].includes(t)) || GROUPS[0];
+const pageName = (t) => ERP_PAGES[t] || (t === "attend" ? "學生點名" : t);
+// 選配沒打開的頁面不出現（導覽播放時例外，才能展示）
+const pageOn = (t) => t === "b_sum" ? !!(data.opts || {}).adv : t === "line" ? !!(data.opts || {}).line : true;
+function render() {
+  // 依登入身分決定看得到哪些頁；沒登入卻要開老師／老闆的頁面，就先帶去登入（導覽播放中不擋）
+  const r = role();
+  if (tourStep < 0 && !canOpen(r, tab)) {
+    if (r === "pub") { returnTo = tab; tab = "login"; } else tab = homeOf(r);
+  }
+  document.querySelectorAll(".tab").forEach(t => { t.hidden = !t.dataset.for.split(" ").includes(r); });
+  $("loginTab").textContent = r === "pub" ? "登入" : (r === "boss" ? "老闆" : vStaff(who.id).name) + "・登出";
+  const erp = tab in ERP_PAGES || (tab === "attend" && r === "boss");   // 學生點名：老師用手機版，老闆在後台裡看
+  document.body.classList.toggle("erp", erp);
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab || (erp && t.dataset.tab === "dash")));
+  document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.grp === grpOf(tab)[0]));
+  const homeTab = document.querySelector('.tab[data-tab="home"]');
+  if (homeTab) homeTab.textContent = r === "teacher" ? "今天" : "首頁";
+  const on = document.querySelector(".tab.active"), bar = document.querySelector(".tabs");
+  if (on && (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth))
+    bar.scrollLeft = on.offsetLeft - 16;
+  const navOn = document.querySelector(".navitem.active"), side = $("side");
+  if (erp && navOn && side.scrollWidth > side.clientWidth) side.scrollLeft = navOn.offsetLeft - 40;
+  const pc = vPendingCount(), waitN = pc.needSub + pc.approve;
+  document.querySelectorAll('[data-tab="b_sched"], .tab[data-tab="dash"]').forEach(el => {
+    let bd = el.querySelector(".navbadge");
+    if (!waitN) { if (bd) bd.remove(); return; }
+    if (!bd) { bd = document.createElement("span"); bd.className = "navbadge"; el.appendChild(bd); }
+    bd.textContent = waitN; bd.title = "等你處理的請假與申請";
+  });
+  renderPage();
+  if (erp) {
+    const d = new Date();
+    $("view").insertAdjacentHTML("afterbegin", `
+      <div class="pagehead">
+        <div><div class="crumb">老闆後台 ／ ${esc(grpOf(tab)[1])}</div><b>${esc(pageName(tab))}</b></div>
+        <span class="when">${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）</span>
+      </div>
+      ${grpPages().length > 1 ? `<div class="grpbar">${grpPages().map(p => `<button class="btn ${p === tab ? "on" : ""}" data-gp="${p}">${esc(pageName(p))}</button>`).join("")}</div>` : ""}`);
+    document.querySelectorAll("[data-gp]").forEach(b => b.onclick = () => {
+      tab = b.dataset.gp; track("tab", pageName(tab)); editing = null; visitEdit = null; render(); window.scrollTo(0, 0); });
+  }
+}
+const grpPages = () => grpOf(tab)[2].filter(p => pageOn(p) || p === tab);
+function renderPage() {
+  if (tab === "home") { if (role() === "teacher") { visitView = "teacher"; visitStaff = who.id; visitSub.teacher = "today"; renderCheckin(); } else renderHome(); }
+  else if (tab === "opts") renderOpts();
+  else if (tab === "login") renderLoginPage();
+  else if (tab === "b_notice") renderNoticeAdmin();
+  else if (tab === "signup") renderSignup();
+  else if (tab === "line") renderLine();
+  else if (tab === "attend") {
+    renderAttend();
+    if (role() === "teacher") {
+      if ($("goAdd")) $("goAdd").remove();
+      $("view").insertAdjacentHTML("afterbegin", `<button class="btn" id="attBack" style="margin-bottom:10px">← 回今天</button>`);
+      $("attBack").onclick = () => goTab("home");
+    }
+  }
+  else if (tab === "checkin") {
+    if (visitSub.teacher === "today") visitSub.teacher = "cal";               // 「今天」已經是首頁，班表這頁從行事曆開始
+    visitView = "teacher"; if (role() === "teacher") visitStaff = who.id; renderCheckin();
+  }
+  else if (tab === "dash") renderDash();
+  else if (tab === "b_today" || tab === "b_sched" || tab === "b_sum") { visitView = "boss"; visitSub.boss = tab.slice(2); renderCheckin(); }
+  else if (tab === "pay") renderPay();
+  else if (tab === "teacher") { renderTeacher(); if (data.opts.adv) { $("view").insertAdjacentHTML("beforeend", vSlotPayHTML()); bindGo(); } }
+  else if (tab === "admin") renderAdmin();
+  else { renderReport(); if (!data.opts.adv && $("csvBtn")) $("csvBtn").remove(); }
+}
+
+document.querySelectorAll(".tab,.navitem").forEach(t => {
+  t.onclick = () => {
+    if (t.id === "loginTab" && role() !== "pub") { track("tab", "登出"); logout(); return; }   // 已登入時，這顆就是登出，按一次就登出
+    tab = t.dataset.tab; track("tab", t.textContent); editing = null; presetCourse = null; signupDone = null; visitEdit = null; render(); };
+});
+$("resetBtn").onclick = () => {
+  if (!confirm("要把所有資料恢復成範例嗎？")) return;
+  data = JSON.parse(JSON.stringify(SAMPLE));
+  track("try", "重置範例");
+  courseId = data.courses[0].id;
+  editing = null; presetCourse = null; signupDone = null; lineRec = null; lookup = null; visitEdit = visitLeave = null;
+  photoClearAll();
+  save(); render(); toast("已恢復範例資料");
+};
+
+$("tourBtn").onclick = startTour;
+$("tourBlock").onclick = endTour;                        // 點導覽以外的暗色區域也能關掉導覽
+$("loginBtn").onclick = loginDemo;
+$("loginCode").onkeydown = (e) => { if (e.key === "Enter") loginDemo(); };
+// 鎖住時點其他地方：提示要先輸入帳號（不然看起來像壞掉）
+document.addEventListener("click", (e) => {
+  if (!document.body.classList.contains("locked") || e.target.closest("#lockBar")) return;
+  toast("請先輸入試玩帳號");
+  $("lockBar").scrollIntoView({ block: "center", behavior: "smooth" });
+  $("loginCode").focus({ preventScroll: true });
+});
+$("photoClose").onclick = $("photoBox").onclick = (e) => { if (e.target.id !== "photoImg") { $("photoBox").classList.remove("show"); $("photoImg").removeAttribute("src"); } };
+
+// 網址後面加 #attend、#pay… 可以直接打開那一頁（LINE 傳「點名」的連結就是用這個）
+const TABS = ["home", "login", "b_notice", "signup", "line", "attend", "checkin", "dash", "b_today", "b_sched", "b_sum", "pay", "teacher", "report", "admin", "opts"];
+const hashTab = location.hash.slice(1);
+if (TABS.includes(hashTab)) tab = hashTab; else tab = homeOf(role());
+
+render();
+
+// 第一次來的人自動播放 6 步導覽（從 LINE 連結直接進點名頁的不播）
+function maybeAutoTour() {
+  let tourSeen = false;
+  try { tourSeen = !!localStorage.getItem(TOUR_KEY); } catch (e) {}
+  if (!tourSeen && !hashTab) setTimeout(startTour, 600);
+}
+initAccess();
+</script>
+</body>
+</html>
