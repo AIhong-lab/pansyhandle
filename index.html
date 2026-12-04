@@ -156,6 +156,12 @@
   .navitem.active{background:var(--main);color:#fff;font-weight:600}
   .pagehead{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--main);border-radius:6px;padding:10px 14px;margin-bottom:12px}
   .pagehead .crumb{font-size:12px;color:var(--muted)}
+  .grpbar{display:flex;gap:4px;flex-wrap:wrap;margin:-4px 0 10px}
+  .grpbar .btn{padding:5px 12px}
+  .optrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+  .optrow:first-of-type{border-top:none}
+  .optrow input{width:18px;height:18px;margin-top:2px;flex:0 0 auto}
+  .optrow.off{color:var(--muted)}
   .pagehead b{font-size:17px}
   .pagehead .when{font-size:12px;color:var(--muted);white-space:nowrap}
   body.erp .card,body.erp .kpi{border-radius:6px;padding:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
@@ -241,7 +247,7 @@
   body.erp .daytitle{color:var(--text)}
   body.erp .total{font-size:13px}
   @media (max-width:860px){
-    body.erp nav.side{background:#fff;padding:0;gap:0;border-radius:2px;display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}
+    body.erp nav.side{background:#fff;padding:0;gap:0;border-radius:2px;display:grid;grid-template-columns:repeat(5,1fr);overflow:visible}
     body.erp nav.side .navitem{width:auto;border-left:none;border-bottom:3px solid transparent;padding:8px 2px;text-align:center;white-space:normal;font-size:12px;border-right:1px solid var(--line)}
     body.erp .navitem.active{border-bottom-color:var(--main)}
     body.erp .grid .kpi:nth-child(2n){border-right:none}
@@ -287,8 +293,7 @@
     <div class="tabs">
       <button class="tab active" data-tab="home" data-for="pub teacher">首頁</button>
       <button class="tab" data-tab="signup" data-for="pub">我要報名</button>
-      <button class="tab" data-tab="checkin" data-for="teacher">打卡與班表</button>
-      <button class="tab" data-tab="attend" data-for="teacher">學生點名</button>
+      <button class="tab" data-tab="checkin" data-for="teacher">班表</button>
       <button class="tab" data-tab="dash" data-for="boss">老闆後台</button>
       <button class="tab tabright" data-tab="login" data-for="pub teacher boss" id="loginTab">登入</button>
     </div>
@@ -308,20 +313,11 @@
   <div class="shell">
     <nav class="side" id="side">
       <div class="sidebrand">範例教室<span>管理後台</span></div>
-      <button class="navitem" data-tab="dash">總覽</button>
-      <div class="navgroup">老師管理</div>
-      <button class="navitem" data-tab="b_today">到班與回報</button>
-      <button class="navitem" data-tab="b_sched">排班管理</button>
-      <button class="navitem" data-tab="b_sum">時段彙總與角色</button>
-      <button class="navitem" data-tab="teacher">老師結算</button>
-      <div class="navgroup">學員管理</div>
-      <button class="navitem" data-tab="attend">學生點名</button>
-      <button class="navitem" data-tab="pay">學生收費</button>
-      <div class="navgroup">報表與設定</div>
-      <button class="navitem" data-tab="report">月報表</button>
-      <button class="navitem" data-tab="admin">基本資料</button>
-      <button class="navitem" data-tab="b_notice">公佈欄</button>
-      <button class="navitem" data-tab="line">LINE 通知（選配）</button>
+      <button class="navitem" data-tab="dash" data-grp="today">今天</button>
+      <button class="navitem" data-tab="b_sched" data-grp="sched">排班</button>
+      <button class="navitem" data-tab="attend" data-grp="stu">學生</button>
+      <button class="navitem" data-tab="teacher" data-grp="money">結算</button>
+      <button class="navitem" data-tab="admin" data-grp="set">設定</button>
     </nav>
     <section id="view"></section>
   </div>
@@ -341,6 +337,8 @@ const sampleMD = (offset, withWeek) => {
   return `${d.getMonth() + 1}/${d.getDate()}` + (withWeek ? `（${"日一二三四五六"[d.getDay()]}）` : "");
 };
 const SAMPLE = {
+  // 選配模組的開關（Demo 預設關閉，老闆後台「設定 → 方案與選配」可以打開）
+  opts: { line: false, adv: false },
   // mode: "pct" 照實收學費抽成給老師 / "hour" 按堂給固定鐘點費
   teachers: [
     { id: "t1", name: "王老師", mode: "pct",  value: 60,   settled: false },
@@ -445,6 +443,7 @@ function load() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const d = JSON.parse(raw);
+      if (!d.opts) d.opts = { line: false, adv: false };
       if (!d.notices) d.notices = JSON.parse(JSON.stringify(SAMPLE.notices));
       // 舊版暫存沒有老師打卡資料，或還是舊格式（老師名單分兩份）：換成新的範例
       if (!d.visit || d.visit.staff || !d.visit.settings) d.visit = JSON.parse(JSON.stringify(SAMPLE.visit));
@@ -1211,10 +1210,10 @@ let sumDetail = null;        // 時段彙總：正在看誰的明細
 function renderCheckin() {
   const v = data.visit;
   if (!data.teachers.some(t => t.id === visitStaff)) visitStaff = (data.teachers[0] || {}).id;
-  const head = `
+  const head = visitSub.teacher === "today" ? vTodayHeadHTML() : `
     <div class="card">
       <div class="subtabs" style="margin-top:0">
-        ${[["today", "今天"], ["cal", "行事曆"], ["shifts", "班表"], ["mine", "我的紀錄"]]
+        ${[["cal", "行事曆"], ["shifts", "班表"], ["mine", "我的紀錄"]]
           .map(([k, n]) => `<button class="btn ${visitSub.teacher === k ? "on" : ""}" data-vsub="${k}">${n}</button>`).join("")}
       </div>
       ${role() === "teacher" ? "" : `
@@ -1224,12 +1223,14 @@ function renderCheckin() {
         </select>
       </div>`}
     </div>`;
-  $("view").innerHTML = visitView === "teacher" ? head + vTeacherHTML() : vBossHTML();
+  $("view").innerHTML = visitView === "teacher" ? head + vTeacherHTML() + (visitSub.teacher === "today" ? vTodayAttendHTML() : "") : vBossHTML();
   const all = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
   const on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
 
   // ---- 老師手機 ----
   all("[data-vsub]", b => b.onclick = () => { visitSub.teacher = b.dataset.vsub; visitEdit = visitLeave = null; track("tab", "老師打卡：老師－" + b.textContent); render(); });
+  all("[data-hgo]", b => b.onclick = () => { const [t2, sub] = b.dataset.hgo.split("|"); track("tab", "今天→" + b.textContent.trim().slice(0, 8)); goTab(t2, sub); });
+  all("[data-attgo]", b => b.onclick = () => { courseId = b.dataset.attgo; track("tab", "今天→學生點名"); goTab("attend"); });
   if ($("vWho")) $("vWho").onchange = (e) => { visitStaff = e.target.value; visitEdit = visitLeave = null; render(); };
   all("[data-shot]", i => i.onchange = () => { if (i.files && i.files[0]) vCheckin(i.dataset.shot, visitStaff, i.files[0]); });
   all("[data-fake]", b => b.onclick = () => vCheckin(b.dataset.fake, visitStaff, null));
@@ -2858,7 +2859,7 @@ const role = () => {
 };
 const accountOf = (t) => "teacher" + (data.teachers.indexOf(t) + 1);
 const homeOf = (r) => r === "boss" ? "dash" : "home";
-const canOpen = (r, t) => r === "boss" ? (t in ERP_PAGES || t === "login" || t === "attend")
+const canOpen = (r, t) => r === "boss" ? ((t in ERP_PAGES && pageOn(t)) || t === "login" || t === "attend")
   : r === "teacher" ? ["home", "checkin", "attend", "login"].includes(t)
   : ["home", "signup", "login"].includes(t);
 function loginAs(r, id) {
@@ -2887,10 +2888,11 @@ function noticeBoardHTML(r) {
       <div class="noticeitem">${n.pin ? `<span class="pill unpaid">置頂</span> ` : ""}${esc(n.text)}<div class="meta">${esc(n.date || "")}${r === "teacher" && n.to === "teacher" ? "・給老師" : ""}</div></div>`).join("") || `<div class="meta" style="margin-top:8px">目前沒有公告。</div>`}
     </div>`;
 }
-const goTab = (t, sub) => { if (sub) visitSub.teacher = sub; tab = t; render(); window.scrollTo(0, 0); };
+const goTab = (t, sub) => {
+  if (t === "checkin" && sub === "today") t = "home";                       // 老師的「今天」就是首頁
+  if (sub) visitSub.teacher = sub; tab = t; render(); window.scrollTo(0, 0); };
 
 function renderHome() {
-  if (role() === "teacher") return renderTeacherHome();
   $("view").innerHTML = `
     <div class="card hero">
       <div class="herotitle">範例教室</div>
@@ -2918,53 +2920,41 @@ function renderHome() {
   });
 }
 
-function renderTeacherHome() {
-  visitStaff = who.id;
-  const t = vStaff(who.id), d = new Date(), h = d.getHours();
-  const today = vDuties().filter(x => x.m.id === who.id);
-  const notIn = today.filter(x => !(x.log && x.log.inAt)), noReport = today.filter(x => x.log && x.log.inAt && !x.log.done);
-  const next = notIn[0] || noReport[0];
-  const mineAll = []; data.visit.sessions.forEach(s => s.staff.forEach(m => { if (m.id === who.id && (s.day || 0) >= 0) mineAll.push({ s, m, log: vLog(s.id, m.id) }); }));
-  const noPlan = mineAll.filter(x => isOn(x.m) && !(x.log && x.log.plan) && !(x.log && x.log.done)).length;
+// 老師的「今天」：問候、公告、待辦，下面接今天每一堂的打卡卡片，最後是教室課程點名
+function vTodayHeadHTML() {
+  const me = role() === "teacher" ? who.id : visitStaff;
+  const t = vStaff(me), d = new Date(), h = d.getHours();
+  const mineAll = []; data.visit.sessions.forEach(s => s.staff.forEach(m => { if (m.id === me && (s.day || 0) >= 0) mineAll.push({ s, m, log: vLog(s.id, m.id) }); }));
+  const noPlan = mineAll.filter(x => (x.s.day || 0) > 0 && isOn(x.m) && !(x.log && x.log.plan)).length;
   const waiting = mineAll.filter(x => x.m.pending || x.m.leaveReq).length;
-  const opens = vOpenings().filter(o => o.who !== who.id && !o.s.staff.some(m => m.id === who.id && !m.leave)).length;
+  const opens = vOpenings().filter(o => o.who !== me && !o.s.staff.some(m => m.id === me && !m.leave)).length;
   const tmr = vMyDay(1);
   const todos = [
-    [notIn.length, `今天還有 ${notIn.length} 堂沒打卡`, "checkin", "today", "去打卡"],
-    [noReport.length, `${noReport.length} 堂已打卡，還沒填課後回報`, "checkin", "today", "去回報"],
-    [noPlan, `${noPlan} 堂還沒填要做什麼`, "checkin", "shifts", "去填"],
-    [waiting, `${waiting} 筆申請等老闆同意`, "checkin", "shifts", "查看"],
-    [opens, `有 ${opens} 個班可以報名（開放或代課）`, "checkin", "shifts", "去看看"]
+    [noPlan, `之後有 ${noPlan} 堂還沒填要做什麼`, "去填"],
+    [waiting, `${waiting} 筆申請等老闆同意`, "查看"],
+    [opens, `有 ${opens} 個班可以報名（開放或代課）`, "去看看"]
   ].filter(x => x[0] > 0);
-  $("view").innerHTML = `
+  return `
     <div class="card hero">
       <div class="herotitle">${esc(t.name)}，${h < 11 ? "早安" : h < 18 ? "午安" : "晚安"}</div>
       <div class="meta">${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）${tmr.on ? `・明天有 ${tmr.on} 堂班` : "・明天沒有班"}</div>
-    </div>
-    ${vWeekStripHTML()}
-    ${next ? `
-    <div class="card nextcard">
-      <div class="hint">${next.log && next.log.inAt ? "下課記得回報" : "下一堂"}</div>
-      <div class="name" style="font-size:20px">${esc(next.s.slot)}</div>
-      <div class="meta">📍 ${esc(vPlace(next.s))}・${esc(next.s.type)}・${esc(next.m.role)}</div>
-      ${next.s.todo ? `<div class="hint" style="margin-top:4px">📌 老闆交辦：${esc(next.s.todo)}</div>` : ""}
-      <button class="btn primary" data-hgo="checkin|today" style="width:100%;margin-top:10px;padding:12px">${next.log && next.log.inAt ? "去填課後回報" : "📷 到園所了，去打卡"}</button>
-    </div>` : today.length ? `<div class="card hint">今天的班都回報完了，辛苦了。</div>` : ""}
-    <div class="card">
-      <b>待辦事項</b>
-      ${todos.map(x => `
-      <div class="todo-row"><span>${esc(x[1])}</span><button class="btn" data-hgo="${x[2]}|${x[3]}">${x[4]}</button></div>`).join("") || `<div class="meta" style="margin-top:8px">目前沒有待辦事項。</div>`}
+      ${todos.map(x => `<div class="todo-row"><span>${esc(x[1])}</span><button class="btn" data-hgo="checkin|shifts">${x[2]}</button></div>`).join("")}
     </div>
     ${noticeBoardHTML("teacher")}
-    <div class="quick">
-      <button data-hgo="checkin|today"><span class="qi">📷</span>今天打卡<small>打卡拍照、課後回報</small></button>
-      <button data-hgo="checkin|cal"><span class="qi">🗓</span>行事曆<small>哪幾天要上班</small></button>
-      <button data-hgo="checkin|shifts"><span class="qi">📋</span>班表<small>報名、請假、自己加班</small></button>
-      <button data-hgo="checkin|mine"><span class="qi">📈</span>我的紀錄<small>本月時段、行政時數</small></button>
-      <button data-hgo="attend|"><span class="qi">✅</span>學生點名<small>教室課程的出席</small></button>
+    <div class="daytitle" style="margin:4px 2px 8px"><b>今天的班</b></div>`;
+}
+function vTodayAttendHTML() {
+  const me = role() === "teacher" ? who.id : visitStaff;
+  const mine = data.courses.filter(c => c.teacher === me);
+  if (!mine.length) return "";
+  return `
+    <div class="card">
+      <b>教室課程點名</b>
+      ${mine.map(c => {
+        const list = recordsOf(c.id), done = list.filter(r => r.status !== "none").length;
+        return `<div class="todo-row"><span>${esc(c.name)}<div class="meta">${esc(c.time)}・已點 ${done}/${list.length}</div></span><button class="btn primary" data-attgo="${esc(c.id)}">點名</button></div>`;
+      }).join("")}
     </div>`;
-  document.querySelectorAll("[data-hgo]").forEach(b => b.onclick = () => { const [t2, sub] = b.dataset.hgo.split("|"); track("tab", "首頁→" + b.textContent.trim().slice(0, 8)); goTab(t2, sub); });
-  document.querySelectorAll("[data-calgo]").forEach(b => b.onclick = () => { calDay = Number(b.dataset.calgo); calMonth = dayDate(calDay).getMonth() === dayDate(0).getMonth() ? 0 : 1; goTab("checkin", "cal"); });
 }
 
 function renderLoginPage() {
@@ -3047,7 +3037,52 @@ function renderNoticeAdmin() {
   document.querySelectorAll("[data-ntdel]").forEach(b => b.onclick = () => { data.notices = data.notices.filter(n => n.id !== b.dataset.ntdel); save(); render(); toast("已刪除公告"); });
 }
 
-const ERP_PAGES = { dash: "總覽", b_today: "到班與回報", b_sched: "排班管理", b_sum: "時段彙總與角色", teacher: "老師結算", pay: "學生收費", report: "月報表", admin: "基本資料", b_notice: "公佈欄", line: "LINE 通知（選配）" };
+// ===== 方案與選配：基本版全部都有，選配用開關打開 =====
+function renderOpts() {
+  const o = data.opts;
+  const base = ["家長線上報名、查詢、取消、候補", "老師打卡拍照、課後回報", "老師班表、請假、接開放的班",
+    "排班管理（清單、週曆、月曆、複製到下週）、指定代課", "學生點名", "學生收費、複製催繳訊息",
+    "老師結算（抽成或按堂）、結算單", "月報表", "今日總覽", "基本資料、公佈欄", "開關：請假要老闆同意、打卡記錄位置"];
+  const opt = [
+    ["line", "LINE 自動通知", "報名成功、課前提醒、催繳、結算單自動用 LINE 傳。要教室的 LINE 官方帳號。"],
+    ["adv", "進階結算", "外派時段金額、時段彙總、打卡明細與對帳匯出 CSV。"]
+  ];
+  const todo = ["週月戰情版加警示", "行政獨立身分", "師資履歷管理", "收據、退費、補課登記"];
+  $("view").innerHTML = `
+    <div class="card">
+      <b>基本版（全部都有）</b>
+      <ul style="margin:8px 0 0;padding-left:20px;line-height:1.8">${base.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div class="hint" style="margin-top:6px">打卡照片在正式版存教室自己的 Google 雲端硬碟；Demo 的照片只留在這支手機。</div>
+    </div>
+    <div class="card">
+      <b>選配模組</b>
+      <div class="hint" style="margin-top:4px">打開就能在後台看到這個功能。Demo 預設關閉，正式版依教室需要加選。</div>
+      ${opt.map(([k, n, d]) => `
+      <label class="optrow"><input type="checkbox" data-opt="${k}" ${o[k] ? "checked" : ""}>
+        <span><b>${esc(n)}</b><div class="meta">${esc(d)}</div></span></label>`).join("")}
+      ${todo.map(n => `
+      <div class="optrow off"><input type="checkbox" disabled><span><b>${esc(n)}</b><div class="meta">尚未製作，正式版另外開發</div></span></div>`).join("")}
+    </div>`;
+  document.querySelectorAll("[data-opt]").forEach(i => i.onchange = () => {
+    data.opts[i.dataset.opt] = i.checked; save();
+    track("try", (i.checked ? "打開" : "關閉") + "選配：" + i.closest("label").querySelector("b").textContent);
+    render(); toast(i.checked ? "已打開，可以到後台看看" : "已關閉");
+  });
+}
+
+const ERP_PAGES = { dash: "今日總覽", b_today: "到班與回報", b_sched: "排班管理", b_sum: "時段彙總（選配）", teacher: "老師結算", pay: "學生收費", report: "月報表", admin: "基本資料", b_notice: "公佈欄", line: "LINE 通知（選配）", opts: "方案與選配" };
+// 老闆後台收成五個選單，每個選單底下的頁面用上方的小分頁切換
+const GROUPS = [
+  ["today", "今天", ["dash", "b_today"]],
+  ["sched", "排班", ["b_sched"]],
+  ["stu", "學生", ["attend", "pay"]],
+  ["money", "結算", ["teacher", "b_sum", "report"]],
+  ["set", "設定", ["admin", "b_notice", "line", "opts"]]
+];
+const grpOf = (t) => GROUPS.find(g => g[2].includes(t)) || GROUPS[0];
+const pageName = (t) => ERP_PAGES[t] || (t === "attend" ? "學生點名" : t);
+// 選配沒打開的頁面不出現（導覽播放時例外，才能展示）
+const pageOn = (t) => t === "b_sum" ? !!(data.opts || {}).adv : t === "line" ? !!(data.opts || {}).line : true;
 function render() {
   // 依登入身分決定看得到哪些頁；沒登入卻要開老師／老闆的頁面，就先帶去登入（導覽播放中不擋）
   const r = role();
@@ -3059,7 +3094,9 @@ function render() {
   const erp = tab in ERP_PAGES || (tab === "attend" && r === "boss");   // 學生點名：老師用手機版，老闆在後台裡看
   document.body.classList.toggle("erp", erp);
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab || (erp && t.dataset.tab === "dash")));
-  document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+  document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.grp === grpOf(tab)[0]));
+  const homeTab = document.querySelector('.tab[data-tab="home"]');
+  if (homeTab) homeTab.textContent = r === "teacher" ? "今天" : "首頁";
   const on = document.querySelector(".tab.active"), bar = document.querySelector(".tabs");
   if (on && (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth))
     bar.scrollLeft = on.offsetLeft - 16;
@@ -3077,25 +3114,40 @@ function render() {
     const d = new Date();
     $("view").insertAdjacentHTML("afterbegin", `
       <div class="pagehead">
-        <div><div class="crumb">老闆後台 ／ ${esc(ERP_PAGES[tab] || "學生點名")}</div><b>${esc(ERP_PAGES[tab] || "學生點名")}</b></div>
+        <div><div class="crumb">老闆後台 ／ ${esc(grpOf(tab)[1])}</div><b>${esc(pageName(tab))}</b></div>
         <span class="when">${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）</span>
-      </div>`);
+      </div>
+      ${grpPages().length > 1 ? `<div class="grpbar">${grpPages().map(p => `<button class="btn ${p === tab ? "on" : ""}" data-gp="${p}">${esc(pageName(p))}</button>`).join("")}</div>` : ""}`);
+    document.querySelectorAll("[data-gp]").forEach(b => b.onclick = () => {
+      tab = b.dataset.gp; track("tab", pageName(tab)); editing = null; visitEdit = null; render(); window.scrollTo(0, 0); });
   }
 }
+const grpPages = () => grpOf(tab)[2].filter(p => pageOn(p) || p === tab);
 function renderPage() {
-  if (tab === "home") renderHome();
+  if (tab === "home") { if (role() === "teacher") { visitView = "teacher"; visitStaff = who.id; visitSub.teacher = "today"; renderCheckin(); } else renderHome(); }
+  else if (tab === "opts") renderOpts();
   else if (tab === "login") renderLoginPage();
   else if (tab === "b_notice") renderNoticeAdmin();
   else if (tab === "signup") renderSignup();
   else if (tab === "line") renderLine();
-  else if (tab === "attend") { renderAttend(); if (role() === "teacher" && $("goAdd")) $("goAdd").remove(); }
-  else if (tab === "checkin") { visitView = "teacher"; if (role() === "teacher") visitStaff = who.id; renderCheckin(); }
+  else if (tab === "attend") {
+    renderAttend();
+    if (role() === "teacher") {
+      if ($("goAdd")) $("goAdd").remove();
+      $("view").insertAdjacentHTML("afterbegin", `<button class="btn" id="attBack" style="margin-bottom:10px">← 回今天</button>`);
+      $("attBack").onclick = () => goTab("home");
+    }
+  }
+  else if (tab === "checkin") {
+    if (visitSub.teacher === "today") visitSub.teacher = "cal";               // 「今天」已經是首頁，班表這頁從行事曆開始
+    visitView = "teacher"; if (role() === "teacher") visitStaff = who.id; renderCheckin();
+  }
   else if (tab === "dash") renderDash();
   else if (tab === "b_today" || tab === "b_sched" || tab === "b_sum") { visitView = "boss"; visitSub.boss = tab.slice(2); renderCheckin(); }
   else if (tab === "pay") renderPay();
-  else if (tab === "teacher") { renderTeacher(); $("view").insertAdjacentHTML("beforeend", vSlotPayHTML()); bindGo(); }
+  else if (tab === "teacher") { renderTeacher(); if (data.opts.adv) { $("view").insertAdjacentHTML("beforeend", vSlotPayHTML()); bindGo(); } }
   else if (tab === "admin") renderAdmin();
-  else renderReport();
+  else { renderReport(); if (!data.opts.adv && $("csvBtn")) $("csvBtn").remove(); }
 }
 
 document.querySelectorAll(".tab,.navitem").forEach(t => {
@@ -3127,7 +3179,7 @@ document.addEventListener("click", (e) => {
 $("photoClose").onclick = $("photoBox").onclick = (e) => { if (e.target.id !== "photoImg") { $("photoBox").classList.remove("show"); $("photoImg").removeAttribute("src"); } };
 
 // 網址後面加 #attend、#pay… 可以直接打開那一頁（LINE 傳「點名」的連結就是用這個）
-const TABS = ["home", "login", "b_notice", "signup", "line", "attend", "checkin", "dash", "b_today", "b_sched", "b_sum", "pay", "teacher", "report", "admin"];
+const TABS = ["home", "login", "b_notice", "signup", "line", "attend", "checkin", "dash", "b_today", "b_sched", "b_sum", "pay", "teacher", "report", "admin", "opts"];
 const hashTab = location.hash.slice(1);
 if (TABS.includes(hashTab)) tab = hashTab; else tab = homeOf(role());
 
